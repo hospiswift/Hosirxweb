@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hosirx Admin – Restock orders</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#0B7A55;--gd:#085C41;--gl:#E3F4EC;--b:#1565C0;--bl:#E4EEFB;--red:#D32F2F;--ink:#10231C;--mute:#5D6F68;--line:#DCE6E1;--bg:#F3F7F5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+header{background:#14201B;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;max-width:1100px;margin:0 auto}
+.brand{font-weight:800;font-size:19px}.brand span{color:#4ADE9B}
+.mode{font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px}
+.mode.live{background:#14532D;color:#BBF7D0}.mode.test{background:#7C2D12;color:#FED7AA}
+.tabs{display:flex;gap:6px;max-width:1100px;margin:10px auto 0}
+.tabs button{padding:8px 16px;border-radius:99px;font-weight:700;font-size:14px;color:#cfe;background:rgba(255,255,255,.08)}
+.tabs button.on{background:#4ADE9B;color:#06281A}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+@media(min-width:700px){.stats{grid-template-columns:repeat(4,1fr)}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}}
+.stat{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px}.stat b{display:block;font-size:22px}.stat span{font-size:13px;color:var(--mute)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:8px 14px;border-radius:99px;background:#fff;border:1.5px solid var(--line);font-weight:600;font-size:14px}
+.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.t{font-weight:700}.s{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--gl);color:var(--gd)}
+.tag.h{background:var(--bl);color:var(--b)}.tag.n{background:#FFF1DC;color:#9A5B00}.tag.red{background:#FDE8E8;color:var(--red)}
+.lines{margin:10px 0;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);padding:6px 0;font-size:14px}
+.lines .r{padding:3px 0}
+.btn{background:var(--g);color:#fff;font-weight:700;padding:11px 16px;border-radius:12px}
+.btn.out{background:#fff;color:var(--g);border:1.5px solid var(--g)}
+.btn.red{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns .btn{flex:1;min-width:120px}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.price{width:110px;padding:8px;border:1.5px solid var(--line);border-radius:10px;text-align:right}
+.sw{width:46px;height:26px;border-radius:99px;background:#C7D3CE;position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--g)}.sw[aria-checked=true] i{left:23px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14201B;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90%}
+.toast.on{display:block}
+.gate{max-width:360px;margin:12vh auto;padding:20px}
+.gate input{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:12px;margin:12px 0}
+.note{font-size:12px;color:var(--mute);margin-top:16px}
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate">
+  <div class="brand" style="color:var(--ink)">Hosirx <span style="color:var(--g)">Admin</span></div>
+  <p class="s" style="margin-top:6px">Enter the admin passcode to see restock orders.</p>
+  <input id="pin" type="password" placeholder="Passcode" autocomplete="current-password" aria-label="Passcode">
+  <button class="btn" id="go" style="width:100%">Open dashboard</button>
+  <p class="s" id="perr" style="color:var(--red);margin-top:8px" hidden>Wrong passcode.</p>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="top"><div class="brand">Hosirx <span>Admin</span></div><span class="mode" id="mode"></span></div>
+    <div class="tabs"><button data-t="orders" class="on" id="tOrders">Orders</button><button data-t="cat" id="tCat">Catalogue and prices</button></div>
+  </header>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="hs-restock.js"></script>
+<script>
+(function(){
+"use strict";
+/* CHANGE THIS passcode before you upload. This only keeps casual visitors out. For real security use proper sign-in. */
+var PIN="change-me-123";
+
+var $=function(s){return document.querySelector(s)};
+var naira=function(n){return "₦"+Math.round(n).toLocaleString("en-NG")};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function since(t){var m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" hr ago":Math.round(m/1440)+" d ago"}
+function toast(m){var t=$("#toast");t.textContent=m;t.className="toast on";clearTimeout(toast.t);toast.t=setTimeout(function(){t.className="toast"},3500)}
+function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(function(){o.stop()},180)}catch(e){}}
+
+var TAB="orders",F="new",SRC="all",KIND="med",known=null;
+var NEXT={"new":["confirmed","Confirm order"],confirmed:["packed","Mark packed"],packed:["dispatched","Mark dispatched"],dispatched:["delivered","Mark delivered"]};
+
+function unlock(){$("#gate").hidden=true;$("#app").hidden=false;sessionStorage.setItem("hs_admin","1");RS.start();RS.watch(onData);
+  $("#mode").className="mode "+(RS.db()?"live":"test");
+  $("#mode").textContent=RS.db()?"Live: shared database":"Test mode: this site only";draw()}
+$("#go").onclick=function(){if($("#pin").value===PIN)unlock();else $("#perr").hidden=false};
+$("#pin").onkeydown=function(e){if(e.key==="Enter")$("#go").click()};
+if(sessionStorage.getItem("hs_admin")==="1")unlock();
+
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});draw()}});
+
+function onData(){
+  var ids=RS.orders().map(function(o){return o.id});
+  if(known){var fresh=RS.orders().filter(function(o){return known.indexOf(o.id)<0&&o.st==="new"});
+    if(fresh.length){beep();toast("New restock order "+fresh[0].id+" from "+fresh[0].by.name+" ("+fresh[0].by.src+")");document.title="(" +fresh.length+") New order · Hosirx Admin"}}
+  known=ids;
+  var ae=document.activeElement;if(!(ae&&ae.tagName==="INPUT"))draw();
+}
+
+function chips(pairs,cur,key){return '<div class="chips">'+pairs.map(function(p){return '<button class="chip'+(p[0]===cur?" on":"")+'" data-k="'+key+'" data-v="'+p[0]+'">'+p[1]+'</button>'}).join("")+'</div>'}
+function grp(o){return o.st==="new"?"new":(o.st==="delivered"||o.st==="cancelled")?"done":"active"}
+
+function drawOrders(){
+  var all=RS.orders(),n={"new":0,active:0,done:0};all.forEach(function(o){n[grp(o)]++});
+  var val=all.filter(function(o){return o.st!=="cancelled"}).reduce(function(a,o){return a+o.total},0);
+  var unpaid=all.filter(function(o){return o.st!=="cancelled"&&!o.paid}).reduce(function(a,o){return a+o.total},0);
+  var l=all.filter(function(o){return (F==="all"||grp(o)===F)&&(SRC==="all"||o.by.src===SRC)});
+  var h='<div class="stats"><div class="stat"><b>'+n["new"]+'</b><span>New orders</span></div><div class="stat"><b>'+n.active+'</b><span>In progress</span></div><div class="stat"><b>'+naira(val)+'</b><span>Order value</span></div><div class="stat"><b>'+naira(unpaid)+'</b><span>Not yet paid</span></div></div>'+
+   chips([["new","New ("+n["new"]+")"],["active","In progress ("+n.active+")"],["done","Done ("+n.done+")"],["all","All ("+all.length+")"]],F,"f")+
+   chips([["all","All sources"],["mobile app","Mobile app"],["website","Website"]],SRC,"src");
+  h+=l.length?'<div class="grid">'+l.map(oCard).join("")+'</div>':'<div class="empty">'+(all.length?"No orders in this view.":"No restock orders yet. They appear here as soon as a pharmacy or hospital places one.")+'</div>';
+  if(!RS.db())h+='<p class="note">Test mode: orders from the website and the mobile app only appear here if they are hosted on the same site as this page. To receive orders from both live, set SB_URL and SB_KEY in hs-restock.js to your Supabase project on every site.</p>';
+  return h;
+}
+function oCard(o){
+  var b=o.by,nx=NEXT[o.st],hosp=b.kind==="hosp";
+  var tx="Restock order "+o.id+"\n"+b.name+" ("+(hosp?"Hospital":"Pharmacy")+")\n"+[b.addr,b.city,b.state].filter(Boolean).join(", ")+"\nPhone: "+b.phone+"\n\n"+o.items.map(function(i){return i.q+" x "+i.n+" ("+i.k+") - "+naira(i.p*i.q)}).join("\n")+"\n\nTotal: "+naira(o.total)+(o.note?"\nNote: "+o.note:"");
+  return '<div class="card"><div class="r"><div><span class="t">'+esc(o.id)+'</span> <span class="tag '+(o.st==="new"?"n":o.st==="cancelled"?"red":"")+'">'+RS.LABEL[o.st]+'</span></div><span class="s">'+since(o.t)+'</span></div>'+
+   '<div style="margin-top:8px"><span class="t">'+esc(b.name)+'</span> <span class="tag '+(hosp?"h":"")+'">'+(hosp?"Hospital":"Pharmacy")+'</span> <span class="tag n">'+esc(b.src)+'</span></div>'+
+   '<div class="s">'+esc([b.addr,b.city,b.state].filter(Boolean).join(", "))+(b.phone?' · <a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>':"")+'</div>'+
+   '<div class="lines">'+o.items.map(function(i){return '<div class="r"><span>'+i.q+' × '+esc(i.n)+' <span class="s">('+esc(i.k)+')</span>'+(i.rx?' <span class="tag n">Rx</span>':"")+'</span><b>'+naira(i.p*i.q)+'</b></div>'}).join("")+'</div>'+
+   '<div class="r"><b style="font-size:17px">'+naira(o.total)+'</b><label class="r s" style="gap:8px">'+(o.paid?"Paid":"Unpaid")+'<button class="sw" role="switch" aria-checked="'+(o.paid?"true":"false")+'" aria-label="Paid" data-a="paid" data-i="'+o.id+'"><i></i></button></label></div>'+
+   (o.note?'<div class="s" style="margin-top:6px">Note: '+esc(o.note)+'</div>':"")+
+   '<div class="btns">'+(nx?'<button class="btn" data-a="next" data-i="'+o.id+'">'+nx[1]+'</button>':"")+'<button class="btn out" data-a="copy" data-i="'+o.id+'">Copy details</button>'+(o.st!=="delivered"&&o.st!=="cancelled"?'<button class="btn red" data-a="cancel" data-i="'+o.id+'">Cancel</button>':"")+'</div>'+
+   '<textarea hidden id="tx'+o.id+'">'+esc(tx)+'</textarea></div>';
+}
+function drawCat(){
+  var h=chips([["med","Medication"],["equip","Equipment"]],KIND,"kind")+'<p class="s" style="margin-bottom:12px">Set the price partners pay and switch items off when you are out of supply. Changes show in every pharmacy and hospital within a few seconds.</p>';
+  return h+RS.items(KIND).map(function(x){
+    return '<div class="card"><div class="r"><div><div class="t">'+esc(x.n)+'</div><div class="s">'+esc(x.k)+' · '+esc(x.c)+'</div></div>'+
+     '<div class="r"><input class="price" inputmode="numeric" value="'+x.p+'" data-a="price" data-i="'+x.id+'" aria-label="Price for '+esc(x.n)+'"><button class="sw" role="switch" aria-checked="'+(x.on?"true":"false")+'" aria-label="Available" data-a="avail" data-i="'+x.id+'"><i></i></button></div></div></div>'
+  }).join("");
+}
+function draw(){
+  var m=$("#main");m.innerHTML=TAB==="orders"?drawOrders():drawCat();
+  m.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){var k=b.dataset.k;if(k==="f")F=b.dataset.v;else if(k==="src")SRC=b.dataset.v;else KIND=b.dataset.v;draw()}});
+  m.querySelectorAll("[data-a]").forEach(function(el){
+    if(el.tagName==="INPUT")el.onchange=function(){act(el.dataset.a,el.dataset.i,el.value)};
+    else el.onclick=function(){act(el.dataset.a,el.dataset.i)};
+  });
+}
+function act(a,i,v){
+  var o=RS.get(i),x;
+  if(a==="next"&&o){var nx=NEXT[o.st];o.st=nx[0];o.log=(o.log||[]).concat([{st:nx[0],t:Date.now()}]);RS.update(o,function(ok){toast(ok?"Order "+o.id+": "+RS.LABEL[o.st]:"Could not save. Try again.");draw()});return}
+  if(a==="paid"&&o){o.paid=!o.paid;RS.update(o,function(){draw()});return}
+  if(a==="cancel"&&o){if(!confirm("Cancel order "+o.id+"?"))return;o.st="cancelled";o.log=(o.log||[]).concat([{st:"cancelled",t:Date.now()}]);RS.update(o,function(){draw()});return}
+  if(a==="copy"){var t=$("#tx"+i);if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(function(){toast("Copied. Paste it into WhatsApp or your dispatch sheet")});else{t.hidden=false;t.select();document.execCommand("copy");t.hidden=true;toast("Copied")}return}
+  if(a==="price"){x=RS.item(i);var n=Number(String(v).replace(/[,\s]/g,""));if(!(n>0)){toast("Enter a price in naira");draw();return}RS.setCat(i,{p:Math.round(n),on:x.on?1:0},function(){toast("Price updated");draw()});return}
+  if(a==="avail"){x=RS.item(i);RS.setCat(i,{p:x.p,on:x.on?0:1},function(){draw()});return}
+}
+window.addEventListener("focus",function(){document.title="Hosirx Admin – Restock orders"});
+})();
+</script>
+</body>
+</html>
