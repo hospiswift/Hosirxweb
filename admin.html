@@ -129,8 +129,59 @@ function oCard(o){
    '<div class="btns">'+(nx?'<button class="btn" data-a="next" data-i="'+o.id+'">'+nx[1]+'</button>':"")+'<button class="btn out" data-a="copy" data-i="'+o.id+'">Copy details</button>'+(o.st!=="delivered"&&o.st!=="cancelled"?'<button class="btn red" data-a="cancel" data-i="'+o.id+'">Cancel</button>':"")+'</div>'+
    '<textarea hidden id="tx'+o.id+'">'+esc(tx)+'</textarea></div>';
 }
+/*CSV*/
+function parseCSV(t){
+  var rows=[],r=[],c="",q=false;t=String(t).replace(/^\uFEFF/,"");
+  function endRow(){r.push(c);c="";if(r.some(function(x){return x.trim()}))rows.push(r);r=[]}
+  for(var i=0;i<t.length;i++){var ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===","){r.push(c);c=""}
+    else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;endRow()}
+    else c+=ch}
+  if(c||r.length)endRow();
+  return rows;
+}
+function csvToMap(text){
+  var rows=parseCSV(text),out={map:{},bad:[],nw:0,up:0,err:""};
+  if(!rows.length){out.err="The file is empty.";return out}
+  var hd=rows.shift().map(function(x){return x.trim().toLowerCase()});
+  var ix=function(n){return hd.indexOf(n)};
+  if(ix("name")<0||ix("price")<0||ix("kind")<0){out.err="The file needs these columns: kind, name, pack, category, price, prescription, available.";return out}
+  rows.forEach(function(r,n){
+    var g=function(k){var j=ix(k);return j<0?"":String(r[j]||"").trim()};
+    var kd=/^equip/i.test(g("kind"))?"equip":/^med/i.test(g("kind"))?"med":"";
+    var p=Number(g("price").replace(/[₦,\s]/g,""));
+    if(!kd||!g("name")||!(p>0)){out.bad.push("Row "+(n+2)+": "+(g("name")||"(no name)")+" needs kind, name and a price");return}
+    var ex=RS.items(kd).filter(function(x){return x.n.toLowerCase()===g("name").toLowerCase()})[0];
+    var id=ex?ex.id:"c_"+kd+"_"+g("name").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40);
+    var on=/^(no|n|0|false|off)$/i.test(g("available"))?0:1,base=ex&&!/^c_/.test(ex.id);
+    out.map[id]=base?{p:Math.round(p),on:on}:{n:g("name"),k:g("pack"),c:g("category")||"Other",p:Math.round(p),kind:kd,rx:/^(yes|y|1|true|rx)$/i.test(g("prescription"))?1:0,on:on};
+    if(ex)out.up++;else out.nw++;
+  });
+  return out;
+}
+function catToCSV(){
+  var q=function(s){s=String(s==null?"":s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  var l=["kind,name,pack,category,price,prescription,available"];
+  ["med","equip"].forEach(function(k){RS.items(k).forEach(function(x){l.push([k,x.n,x.k,x.c,x.p,x.rx?"yes":"no",x.on?"yes":"no"].map(q).join(","))})});
+  return l.join("\n");
+}
+function importCsv(e){
+  var f=e.target.files[0];if(!f)return;var fr=new FileReader();
+  fr.onload=function(){
+    e.target.value="";var o=csvToMap(fr.result),cnt=Object.keys(o.map).length;
+    if(o.err){alert(o.err);return}
+    if(!cnt){alert("No valid rows found.\n\n"+o.bad.slice(0,5).join("\n"));return}
+    if(!confirm("Import "+cnt+" items ("+o.nw+" new, "+o.up+" updated)?"+(o.bad.length?"\n\n"+o.bad.length+" rows will be skipped:\n"+o.bad.slice(0,5).join("\n"):"")))return;
+    RS.setCatMany(o.map,function(ok){toast(ok?cnt+" items imported. Partners see them now":"Import failed. Check your connection and try again");draw()});
+  };
+  fr.readAsText(f);
+}
+function dlCSV(){var b=new Blob([catToCSV()],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="hosirx-catalogue.csv";document.body.appendChild(a);a.click();a.remove()}
+/*END*/
 function drawCat(){
-  var h=chips([["med","Medication"],["equip","Equipment"]],KIND,"kind")+'<p class="s" style="margin-bottom:12px">Set the price partners pay and switch items off when you are out of supply. Changes show in every pharmacy and hospital within a few seconds.</p>';
+  var h=chips([["med","Medication"],["equip","Equipment"]],KIND,"kind")+'<div class="btns" style="margin:0 0 12px"><label class="btn" style="text-align:center;cursor:pointer">Import CSV<input type="file" id="csvIn" accept=".csv,text/csv" hidden></label><button class="btn out" data-a="dl">Download CSV</button></div><p class="s" style="margin-bottom:12px">Set the price partners pay and switch items off when you are out of supply. Changes show in every pharmacy and hospital within a few seconds.</p>';
   return h+RS.items(KIND).map(function(x){
     return '<div class="card"><div class="r"><div><div class="t">'+esc(x.n)+'</div><div class="s">'+esc(x.k)+' · '+esc(x.c)+'</div></div>'+
      '<div class="r"><input class="price" inputmode="numeric" value="'+x.p+'" data-a="price" data-i="'+x.id+'" aria-label="Price for '+esc(x.n)+'"><button class="sw" role="switch" aria-checked="'+(x.on?"true":"false")+'" aria-label="Available" data-a="avail" data-i="'+x.id+'"><i></i></button></div></div></div>'
@@ -138,6 +189,7 @@ function drawCat(){
 }
 function draw(){
   var m=$("#main");m.innerHTML=TAB==="orders"?drawOrders():drawCat();
+  var ci=$("#csvIn");if(ci)ci.onchange=importCsv;
   m.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){var k=b.dataset.k;if(k==="f")F=b.dataset.v;else if(k==="src")SRC=b.dataset.v;else KIND=b.dataset.v;draw()}});
   m.querySelectorAll("[data-a]").forEach(function(el){
     if(el.tagName==="INPUT")el.onchange=function(){act(el.dataset.a,el.dataset.i,el.value)};
@@ -151,6 +203,7 @@ function act(a,i,v){
   if(a==="cancel"&&o){if(!confirm("Cancel order "+o.id+"?"))return;o.st="cancelled";o.log=(o.log||[]).concat([{st:"cancelled",t:Date.now()}]);RS.update(o,function(){draw()});return}
   if(a==="copy"){var t=$("#tx"+i);if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(function(){toast("Copied. Paste it into WhatsApp or your dispatch sheet")});else{t.hidden=false;t.select();document.execCommand("copy");t.hidden=true;toast("Copied")}return}
   if(a==="price"){x=RS.item(i);var n=Number(String(v).replace(/[,\s]/g,""));if(!(n>0)){toast("Enter a price in naira");draw();return}RS.setCat(i,{p:Math.round(n),on:x.on?1:0},function(){toast("Price updated");draw()});return}
+  if(a==="dl"){dlCSV();return}
   if(a==="avail"){x=RS.item(i);RS.setCat(i,{p:x.p,on:x.on?0:1},function(){draw()});return}
 }
 window.addEventListener("focus",function(){document.title="Hosirx Admin – Restock orders"});
