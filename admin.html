@@ -45,7 +45,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14201B;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90%}
 .toast.on{display:block}
 .gate{max-width:360px;margin:12vh auto;padding:20px}
-.gate input{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:12px;margin:12px 0}
+.gate input{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:12px;margin:6px 0 14px;background:#fff}.fl{display:block;font-weight:700;font-size:14px;margin-top:14px}.pwrap{position:relative}.pwrap input{padding-right:54px}.pwrap button{position:absolute;right:4px;top:6px;width:46px;height:50px;display:grid;place-items:center;color:var(--mute);border-radius:10px}.so{background:rgba(255,255,255,.14);color:#fff;padding:7px 14px;border-radius:99px;font-size:13px;font-weight:700}.who{font-size:12px;color:#b9d9cc}
 .note{font-size:12px;color:var(--mute);margin-top:16px}
 </style>
 </head>
@@ -53,15 +53,20 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 
 <div class="gate" id="gate">
   <div class="brand" style="color:var(--ink)">Hosirx <span style="color:var(--g)">Admin</span></div>
-  <p class="s" style="margin-top:6px">Enter the admin passcode to see restock orders.</p>
-  <input id="pin" type="password" placeholder="Passcode" autocomplete="current-password" aria-label="Passcode">
-  <button class="btn" id="go" style="width:100%">Open dashboard</button>
-  <p class="s" id="perr" style="color:var(--red);margin-top:8px" hidden>Wrong passcode.</p>
+  <p class="s" style="margin-top:6px">Sign in with your admin email and password.</p>
+  <form id="lf" novalidate>
+    <label class="fl" for="em">Email</label>
+    <input id="em" type="email" inputmode="email" autocomplete="username" placeholder="you@example.com">
+    <label class="fl" for="pw">Password</label>
+    <div class="pwrap"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button type="button" id="eye" aria-label="Show password" aria-pressed="false"><svg class="e1" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="e2" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10.7 10.7 0 0 0 5.4-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></div>
+    <button class="btn" id="go" type="submit" style="width:100%">Sign in</button>
+    <p id="perr" role="alert" style="color:var(--red);margin-top:10px;font-size:14px" hidden></p>
+  </form>
 </div>
 
 <div id="app" hidden>
   <header>
-    <div class="top"><div class="brand">Hosirx <span>Admin</span></div><span class="mode" id="mode"></span></div>
+    <div class="top"><div class="brand">Hosirx <span>Admin</span></div><span class="mode" id="mode"></span><span class="who" id="who"></span><button class="so" id="so">Sign out</button></div>
     <div class="tabs"><button data-t="orders" class="on" id="tOrders">Orders</button><button data-t="cat" id="tCat">Catalogue and prices</button></div>
   </header>
   <main id="main"></main>
@@ -72,8 +77,6 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 <script>
 (function(){
 "use strict";
-/* CHANGE THIS passcode before you upload. This only keeps casual visitors out. For real security use proper sign-in. */
-var PIN="change-me-123";
 
 var $=function(s){return document.querySelector(s)};
 var naira=function(n){return "₦"+Math.round(n).toLocaleString("en-NG")};
@@ -85,12 +88,23 @@ function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)()
 var TAB="orders",F="new",SRC="all",KIND="med",known=null;
 var NEXT={"new":["confirmed","Confirm order"],confirmed:["packed","Mark packed"],packed:["dispatched","Mark dispatched"],dispatched:["delivered","Mark delivered"]};
 
-function unlock(){$("#gate").hidden=true;$("#app").hidden=false;sessionStorage.setItem("hs_admin","1");RS.start();RS.watch(onData);
+function unlock(u){$("#gate").hidden=true;$("#app").hidden=false;$("#who").textContent=u||"";RS.start();RS.watch(onData);
   $("#mode").className="mode "+(RS.db()?"live":"test");
   $("#mode").textContent=RS.db()?"Live: shared database":"Test mode: this site only";draw()}
-$("#go").onclick=function(){if($("#pin").value===PIN)unlock();else $("#perr").hidden=false};
-$("#pin").onkeydown=function(e){if(e.key==="Enter")$("#go").click()};
-if(sessionStorage.getItem("hs_admin")==="1")unlock();
+function perr(m){var e=$("#perr");e.textContent=m;e.hidden=!m}
+$("#eye").onclick=function(){var s=$("#pw").type==="password";$("#pw").type=s?"text":"password";this.setAttribute("aria-pressed",s);this.setAttribute("aria-label",s?"Hide password":"Show password");this.querySelector(".e1").style.display=s?"none":"";this.querySelector(".e2").style.display=s?"":"none"};
+$("#lf").onsubmit=function(e){
+  e.preventDefault();perr("");
+  var em=$("#em").value.trim(),pw=$("#pw").value;
+  if(!em||!pw){perr("Enter your email and password.");return}
+  var b=$("#go");b.disabled=true;b.textContent="Signing in…";
+  RS.login(em,pw).then(function(u){unlock(u)}).catch(function(x){
+    var m=String(x&&x.message||"");
+    perr(/invalid login|credentials/i.test(m)?"Wrong email or password.":m||"Could not sign in. Check your connection.");
+    b.disabled=false;b.textContent="Sign in"});
+};
+$("#so").onclick=function(){RS.logout();location.reload()};
+RS.restore().then(function(u){if(u)unlock(u)});
 
 document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});draw()}});
 

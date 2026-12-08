@@ -119,12 +119,6 @@ h1,h2,h3,.price{font-family:Sora,Figtree,sans-serif}
 .flogo{display:flex;align-items:center;gap:10px;font-size:25px;margin-bottom:8px}.flogo .emb{width:52px;height:46px}
 .sf .fine{grid-column:1/-1;border-top:1px solid #fff2;padding-top:16px;font-size:13px}
 @media(max-width:640px){.sfg{grid-template-columns:1fr 1fr}.sfg>div:first-child{grid-column:1/-1}}
-.toast{top:auto;bottom:24px;transform:translateX(-50%) translateY(140px)}.toast.on{transform:translateX(-50%) translateY(0)}
-/* keep the footer at the bottom on every view, even when the page is short */
-html{min-height:100%}
-body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-main{flex:1 0 auto}
-.hx-f{margin-top:auto;flex:none}
 </style>
 </head>
 <body>
@@ -177,19 +171,11 @@ main{flex:1 0 auto}
   </div>
 </div>
 
-<!-- PARTNER DASHBOARD (signup.html embedded) -->
+<!-- PARTNER DASHBOARD (partners.html embedded) -->
 <div class="pframe" id="pframe"><iframe id="pf" title="Hosirx partner dashboard" src="about:blank"></iframe></div>
 
-<script>
-(function(){var b=document.getElementById("menuBtn"),m=document.getElementById("links");if(!b||!m)return;
-function set(o){m.classList.toggle("open",o);b.setAttribute("aria-expanded",o)}
-b.onclick=function(e){e.stopPropagation();set(!m.classList.contains("open"))};
-m.addEventListener("click",function(e){if(e.target.closest("button,a"))set(false)});
-document.addEventListener("click",function(e){if(!m.contains(e.target))set(false)});
-document.addEventListener("keydown",function(e){if(e.key==="Escape")set(false)})})();
-</script>
-<script src="hs-core.js?v=20261110c"></script>
-<script src="web-room.js?v=20261207a"></script>
+<script src="hs-core.js"></script>
+<script src="web-room.js"></script>
 <script>
 (function(){
 "use strict";
@@ -235,7 +221,7 @@ function renderShop(){
       return '<div class="prod"><div class="ph">'+PILL+'</div><div class="t">'+esc(d.n)+'</div><div class="s">'+esc(d.k)+'</div><div class="price">'+naira(d.p)+'</div><div>'+(out?'<span class="tag red">Out of stock</span>':d.rx?'<span class="tag rx">Prescription</span>':'<span class="tag">No prescription</span>')+(!out&&d.q<=10?' <span class="tag rx">'+d.q+' left</span>':'')+'</div>'+
       (out?'':n?'<div class="qty"><button data-m="'+d.id+'" aria-label="Remove one">−</button><b>'+n+'</b><button data-p="'+d.id+'" aria-label="Add one"'+(n>=d.q?' disabled':'')+'>+</button></div>':'<button class="btn" data-p="'+d.id+'">Add to cart</button>')+'</div>'
     }).join("")+'</div>':'<div class="empty">No medicine found. Try another name or upload your prescription.</div>');
-  bindLive(p,renderShop);
+  bindLive(p,renderShop,false);
   $("#phSel").onchange=function(e){if(e.target.value!==S.pharm&&cartCount()){S.cart={};toast("Cart cleared. Prices and stock differ by pharmacy")}S.pharm=e.target.value;S.cat="All";renderShop();updateCart()};
   $("#q").oninput=function(e){S.q=e.target.value.toLowerCase();var pos=e.target.selectionStart;renderShop();var q=$("#q");q.focus();q.setSelectionRange(pos,pos)};
   $("#rxFile").onchange=function(e){var f=e.target.files[0];if(f){S.rx=f.name;toast("Prescription attached");renderShop()}};
@@ -283,26 +269,28 @@ function liveSlots(e,doc){
   return ["Now"].concat(HS.TIMES.filter(function(t){return taken.indexOf(t)<0&&!(av&&av.off.indexOf(t)>-1)}));
 }
 function liveCard(e,hosp){
+  var x=hosp?"h":"p";
   var ms=liveModes(e),pros=HS.pros(e),ttl=hosp?"3. Video, voice or chat consultation":"Talk to a pharmacist";
   if(!ms.length)return '<div class="card"><h3>'+ttl+'</h3><div class="empty" style="padding:16px">'+esc(e.name)+' has not set fees for online consultations yet.</div></div>';
   if(!pros.length)return '<div class="card"><h3>'+ttl+'</h3><div class="empty" style="padding:16px">'+esc(e.name)+' has no '+(hosp?"doctors":"pharmacists")+' listed yet.</div></div>';
   if(!LV.mode||ms.indexOf(LV.mode)<0)LV.mode=ms[0];
   if(pros.indexOf(LV.doc)<0)LV.doc=pros[0];
   var sl=liveSlots(e,LV.doc);if(sl&&sl.indexOf(LV.slot)<0)LV.slot=sl[0];
-  return '<div class="card" id="liveCard"><h3>'+ttl+'</h3><div class="s" style="margin:6px 0 10px">Pay the fee set by '+esc(e.name)+', then join a private room. In this demo the other person is simulated.</div>'+
-   '<div class="chips" id="lm" style="margin-bottom:12px">'+ms.map(function(k){return '<button class="chip'+(k===LV.mode?' on':'')+'" data-k="'+esc(k)+'">'+esc(HS.label(k))+' · '+naira(e.fees[k])+'</button>'}).join("")+'</div>'+
-   '<div class="gf"><label for="ld">'+(hosp?"Doctor":"Pharmacist")+'</label><select id="ld">'+pros.map(function(d){return '<option'+(d===LV.doc?' selected':'')+'>'+esc(d)+'</option>'}).join("")+'</select></div>'+
+  return '<div class="card" id="liveCard_'+x+'"><h3>'+ttl+'</h3><div class="s" style="margin:6px 0 10px">Pay the fee set by '+esc(e.name)+', then join a private room. In this demo the other person is simulated.</div>'+
+   '<div class="chips" id="lm_'+x+'" style="margin-bottom:12px">'+ms.map(function(k){return '<button class="chip'+(k===LV.mode?' on':'')+'" data-k="'+esc(k)+'">'+esc(HS.label(k))+' · '+naira(e.fees[k])+'</button>'}).join("")+'</div>'+
+   '<div class="gf"><label for="ld_'+x+'">'+(hosp?"Doctor":"Pharmacist")+'</label><select id="ld_'+x+'">'+pros.map(function(d){return '<option'+(d===LV.doc?' selected':'')+'>'+esc(d)+'</option>'}).join("")+'</select></div>'+
    (sl===null?'<div class="empty" style="padding:12px">'+esc(LV.doc)+' is not taking bookings right now. Pick another.</div>':
-   '<div class="gf"><label for="ls">When</label><select id="ls">'+sl.map(function(t){return '<option value="'+esc(t)+'"'+(t===LV.slot?' selected':'')+'>'+(t==="Now"?"Now (join straight away)":"Today, "+esc(t))+'</option>'}).join("")+'</select></div>'+
-   '<button class="btn full" id="livePay">Pay '+naira(e.fees[LV.mode])+(LV.slot==="Now"?" and join now":" and book")+'</button>')+'</div>';
+   '<div class="gf"><label for="ls_'+x+'">When</label><select id="ls_'+x+'">'+sl.map(function(t){return '<option value="'+esc(t)+'"'+(t===LV.slot?' selected':'')+'>'+(t==="Now"?"Now (join straight away)":"Today, "+esc(t))+'</option>'}).join("")+'</select></div>'+
+   '<button class="btn full" id="livePay_'+x+'">Pay '+naira(e.fees[LV.mode])+(LV.slot==="Now"?" and join now":" and book")+'</button>')+'</div>';
 }
-function bindLive(e,re){
-  if(!$("#liveCard")||!$("#ld"))return;
-  var keep=function(){LV.doc=$("#ld").value;LV.slot=$("#ls")?$("#ls").value:"Now"};
-  document.querySelectorAll("#lm .chip").forEach(function(b){b.onclick=function(){keep();LV.mode=b.dataset.k;re()}});
-  $("#ld").onchange=function(){keep();LV.slot="Now";re()};
-  if(!$("#livePay"))return;
-  $("#livePay").onclick=function(){
+function bindLive(e,re,hosp){
+  var x=hosp?"h":"p";
+  if(!$("#liveCard_"+x)||!$("#ld_"+x))return;
+  var keep=function(){LV.doc=$("#ld_"+x).value;LV.slot=$("#ls_"+x)?$("#ls_"+x).value:"Now"};
+  document.querySelectorAll("#lm_"+x+" .chip").forEach(function(b){b.onclick=function(){keep();LV.mode=b.dataset.k;re()}});
+  $("#ld_"+x).onchange=function(){keep();LV.slot="Now";re()};
+  if(!$("#livePay_"+x))return;
+  $("#livePay_"+x).onclick=function(){
     keep();var doc=LV.doc,mode=LV.mode,slot=LV.slot,amount=HS.fees(e.id)[mode];
     if(amount!==e.fees[mode]){toast("The fee changed to "+naira(amount)+". Check and pay again");re();return}
     HS.pay({amount:amount,title:HS.label(mode)+" · "+e.name,email:PRO.email}).then(function(r){
@@ -340,7 +328,7 @@ function renderHosp(){
   document.querySelectorAll("#v-hosp [data-h]").forEach(function(b){b.onclick=function(){S.hosp=b.dataset.h;S.ctype=null;S.cdoc="";renderHosp();scrollTo(0,0)}});
   if($("#ct"))document.querySelectorAll("#ct .chip").forEach(function(b){b.onclick=function(){S.ctype=b.dataset.k;S.cdoc=$("#cd").value;S.reason=$("#cr").value;renderHosp()}});
   if($("#regBtn"))$("#regBtn").onclick=function(){openRegister(h,regFee)};
-  bindLive(h,renderHosp);
+  bindLive(h,renderHosp,true);
   if($("#payCons"))$("#payCons").onclick=function(){
     S.cdoc=$("#cd").value;S.reason=$("#cr").value.trim();
     var amount=HS.fees(h.id)[S.ctype];
@@ -389,7 +377,7 @@ function renderOrders(){
         '<div class="s" style="margin-top:8px">'+(v.doc?esc(v.doc)+' · ':'')+'Paid '+naira(v.fee)+(v.paid?' · Ref '+esc(v.paid.ref):'')+'</div>'+
         (v.kind==="reg"?'<div class="ticket"><span class="s">Hospital number</span><b>'+esc(v.hn)+'</b></div>':
          v.kind==="ticket"&&(v.st==="confirmed"||v.st==="inprogress")?'<div class="ticket"><span class="s">Show this ticket and your hospital number '+esc(v.hn||"")+' at reception</span><b>'+esc(v.id)+'</b></div>':
-         live&&(v.st==="confirmed"||v.st==="inprogress")?'<button class="btn full" style="margin-top:10px" data-room="'+esc(v.id)+'" data-mode="'+esc(v.mode)+'" data-name="'+esc(v.doc||(l&&l.name)||"Consultation")+'">Join '+esc(v.mode.toLowerCase())+' room</button>':'')+'</div>';
+         live&&(v.st==="confirmed"||v.st==="inprogress")?'<button class="btn full" style="margin-top:10px" data-room="'+esc(v.id)+'" data-mode="'+esc(v.mode)+'" data-name="'+esc(v.doc||"Consultation")+'">Join '+esc(v.mode.toLowerCase())+' room</button>':'')+'</div>';
     }
     var o=x.o,i=OSEQ.indexOf(o.st),done=o.st==="done";
     if(o.st==="rejected")return '<div class="card"><div class="row"><div class="grow"><div class="t">Order '+esc(o.id)+'</div><div class="s">'+esc(o.ph)+'</div></div><span class="tag red">Declined</span></div><div class="s" style="margin-top:8px">The pharmacy could not fill this order. Your payment of '+naira(o.total)+' will be refunded.</div></div>';
@@ -458,7 +446,7 @@ function sync(){
   ["#bar","#main"].forEach(function(s){$(s).inert=o});
   $("#gate").inert=f;
 }
-function openFrame(mode,demo,type){FR.mode=mode;$("#pf").src="signup.html?v=20261207a&embed="+mode+"&web=1"+(demo?"&demo="+demo:"")+(type?"&type="+type:"");$("#pframe").classList.add("on");sync()}
+function openFrame(mode,demo,type){FR.mode=mode;$("#pf").src="partners.html?embed="+mode+"&web=1"+(demo?"&demo="+demo:"")+(type?"&type="+type:"");$("#pframe").classList.add("on");sync()}
 function closeFrame(){$("#pframe").classList.remove("on");$("#pf").src="about:blank";sync()}
 window.addEventListener("message",function(e){
   var w=$("#pf").contentWindow;
@@ -538,12 +526,17 @@ function enter(){
 function signOut(){
   SESS=null;PRO=null;saveSess();S.cart={};S.pharm=null;S.hosp=null;S.rx=null;S.ctype=null;$("#v-acct").innerHTML="";closeCart();closeModal();closeFrame();updateCart();showGate("cus");toast("Signed out");
 }
-
+(function(){var b=document.getElementById("menuBtn"),m=document.getElementById("links");if(!b||!m)return;
+function set(o){m.classList.toggle("open",o);b.setAttribute("aria-expanded",o)}
+b.onclick=function(e){e.stopPropagation();set(!m.classList.contains("open"))};
+m.addEventListener("click",function(e){if(e.target.closest("button,a"))set(false)});
+document.addEventListener("click",function(e){if(!m.contains(e.target))set(false)});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")set(false)})})();
 (function(){var q=new URLSearchParams(location.search),t=q.get("p")?{k:"p",id:q.get("p")}:q.get("h")?{k:"h",id:q.get("h")}:null;if(t){try{sessionStorage.setItem("hx_target",JSON.stringify(t))}catch(e){}}})();
 enter();
 (function(){var qs=new URLSearchParams(location.search),dm=qs.get("demo");if(dm==="pharm"||dm==="hosp"||dm==="customer"){startDemo(dm);return}var j=qs.get("join");if(!j||SESS)return;if(j==="pharm"||j==="hosp")openFrame("apply",null,j);else showGate("cus",0)})();
 })();
 </script>
-<script src="site.js?v=20261110c" defer></script>
+<script src="site.js" defer></script>
 </body>
 </html>

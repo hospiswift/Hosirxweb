@@ -34,9 +34,15 @@ var EQ=[
  {id:"e11",n:"Foldable wheelchair",k:"Each",c:"Mobility",p:65000}
 ].map(function(x){x.kind="equip";return x});
 function emit(){W.forEach(function(f){try{f()}catch(e){}})}
-function H(x){var h={apikey:SB_KEY,"Content-Type":"application/json"};if(SB_KEY.indexOf("sb_")!==0)h.Authorization="Bearer "+SB_KEY;for(var k in x)h[k]=x[k];return h}
+var TOKEN="",RT="",EXP=0,USER="",SK="hs_admin_sess";
+function H(x){var h={apikey:SB_KEY,"Content-Type":"application/json"};if(TOKEN)h.Authorization="Bearer "+TOKEN;else if(SB_KEY.indexOf("sb_")!==0)h.Authorization="Bearer "+SB_KEY;for(var k in x)h[k]=x[k];return h}
+function aurl(p){return SB_URL.replace(/\/$/,"")+"/auth/v1"+p}
+function acall(p,b){return fetch(aurl(p),{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.access_token)throw new Error(j.error_description||j.msg||j.message||"Sign-in failed");return j})})}
+function sess(j){TOKEN=j.access_token;RT=j.refresh_token;EXP=Date.now()+(j.expires_in||3600)*1000;USER=(j.user&&j.user.email)||USER;try{localStorage.setItem(SK,JSON.stringify({r:RT,u:USER}))}catch(e){}}
+function fresh(){if(!RT||Date.now()<EXP-60000)return Promise.resolve();return acall("/token?grant_type=refresh_token",{refresh_token:RT}).then(sess).catch(function(){TOKEN="";RT="";try{localStorage.removeItem(SK)}catch(e){}})}
+function fx(u,o){return fresh().then(function(){if(TOKEN)o.headers.Authorization="Bearer "+TOKEN;return fetch(u,o)})}
 function tbl(g){return SB_URL.replace(/\/$/,"")+"/rest/v1/restock_"+(g==="orders"?"orders":"catalog")}
-function rows(g){return fetch(tbl(g)+"?select=id,data",{headers:H()}).then(function(r){return r.json()}).then(function(a){return Array.isArray(a)?a:[]})}
+function rows(g){return fx(tbl(g)+"?select=id,data",{headers:H()}).then(function(r){return r.json()}).then(function(a){return Array.isArray(a)?a:[]})}
 function pull(){
   if(!SB){C=loc();emit();return}
   Promise.all([rows("orders"),rows("cat")]).then(function(a){var n={orders:{},cat:{}};a[0].forEach(function(x){n.orders[x.id]=x.data});a[1].forEach(function(x){n.cat[x.id]=x.data});C=n;emit()}).catch(function(){});
@@ -45,7 +51,7 @@ function save(g,id,v,cb){
   if(!SB)C=loc();
   C[g]=C[g]||{};C[g][id]=v;
   if(!SB){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}emit();if(cb)cb(true);return}
-  fetch(tbl(g)+"?on_conflict=id",{method:"POST",headers:H({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:id,data:v})}).then(function(r){if(!r.ok)throw 0;emit();if(cb)cb(true)}).catch(function(){if(cb)cb(false)});
+  fx(tbl(g)+"?on_conflict=id",{method:"POST",headers:H({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify({id:id,data:v})}).then(function(r){if(!r.ok)throw 0;emit();if(cb)cb(true)}).catch(function(){if(cb)cb(false)});
 }
 function items(kind){
   var base=(kind==="equip"?EQ:MED).map(function(x){var o=C.cat[x.id]||{},r={};for(var k in x)r[k]=x[k];if(o.p)r.p=o.p;r.on=o.on===0?0:1;return r}),have={};
@@ -58,7 +64,7 @@ function saveMany(g,map,cb){
   C[g]=C[g]||{};Object.keys(map).forEach(function(k){C[g][k]=map[k]});
   if(!SB){try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}emit();if(cb)cb(true);return}
   var rows=Object.keys(map).map(function(id){return {id:id,data:map[id]}});
-  fetch(tbl(g)+"?on_conflict=id",{method:"POST",headers:H({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify(rows)}).then(function(r){if(!r.ok)throw 0;emit();if(cb)cb(true)}).catch(function(){if(cb)cb(false)});
+  fx(tbl(g)+"?on_conflict=id",{method:"POST",headers:H({Prefer:"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify(rows)}).then(function(r){if(!r.ok)throw 0;emit();if(cb)cb(true)}).catch(function(){if(cb)cb(false)});
 }
 window.RS={
   db:function(){return SB},
@@ -76,4 +82,8 @@ window.RS={
   STEPS:["new","confirmed","packed","dispatched","delivered"],
   LABEL:{"new":"Order received",confirmed:"Confirmed",packed:"Packed",dispatched:"On the way",delivered:"Delivered",cancelled:"Cancelled"}
 };
+RS.login=function(email,pw){if(!SB)return Promise.reject(new Error("Supabase is not set up in hs-restock.js"));return acall("/token?grant_type=password",{email:email,password:pw}).then(function(j){sess(j);return USER})};
+RS.restore=function(){var s=null;try{s=JSON.parse(localStorage.getItem(SK))}catch(e){}if(!SB||!s||!s.r)return Promise.resolve("");RT=s.r;USER=s.u||"";return acall("/token?grant_type=refresh_token",{refresh_token:RT}).then(function(j){sess(j);return USER}).catch(function(){RT="";try{localStorage.removeItem(SK)}catch(e){}return ""})};
+RS.logout=function(){var t=TOKEN;TOKEN="";RT="";USER="";try{localStorage.removeItem(SK)}catch(e){}if(t)fetch(aurl("/logout"),{method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+t}}).catch(function(){})};
+RS.user=function(){return USER};
 })();
