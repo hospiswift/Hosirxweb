@@ -98,6 +98,7 @@ header h1,header h2,h1,h2,h3{font-family:Sora,Figtree,sans-serif}
 <style>
 /* website: hamburger menu instead of the bottom tab bar */
 body.wm header{position:relative}body.wm .tabs{display:none}
+body.wm .top{justify-content:flex-start}body.wm .top .brand{margin-right:auto}body.wm .top .back{margin-left:0;flex:none}
 .wmbtn{width:44px;height:44px;border-radius:12px;border:1.5px solid #fff4;color:#fff;display:grid;place-items:center;position:relative;flex:none;margin-left:8px}
 .wmbtn svg{width:24px;height:24px}.wmbtn .x{display:none}.wmbtn[aria-expanded=true] .x{display:inline}.wmbtn[aria-expanded=true] .l{display:none}
 .wmbtn .nb{position:absolute;top:-8px;right:-8px;background:#D32F2F;color:#fff;font-size:12px;font-weight:700;min-width:22px;line-height:22px;border-radius:99px;text-align:center;padding:0 5px}
@@ -315,7 +316,7 @@ function done(){
 }
 
 /* ---------- PARTNER DASHBOARD (approved partners) ---------- */
-var PK=DEMO?"hs_portal_demo_"+DEMO:"hs_portal",P=null,TB="",OF="new",SF="all",BF="up",SH=false,simT=null,simN=0,beatT=null,hooked=false;
+var PK=DEMO?"hs_portal_demo2_"+DEMO:"hs_portal",P=null,TB="",OF="new",SF="all",BF="up",SH=false,simT=null,simN=0,beatT=null,hooked=false;
 var TIMES=HS.TIMES;
 var CATS=["Pain & fever","Vitamins","Stomach","Allergy","Antibiotics","Chronic care","Malaria","Other"];
 var NAMES=["Bola K.","Sam O.","Hauwa M.","Kelechi U.","Yemi T.","Dami F.","Rita N."];
@@ -797,17 +798,7 @@ function simBooking(){
   var f=pick(free),m=pick(modes),b={id:oid("BK"),pat:pick(NAMES),doc:dl(f[0]),mode:m,slot:f[1],fee:P.fees[m],st:"confirmed",t:Date.now()};
   P.bookings.push(b);return b.id;
 }
-function startSim(){
-  if(!DEMO||simT)return;
-  simT=setTimeout(function tick(){
-    var ph=S.type==="pharm";
-    if(simN<3&&(!ph||P.online)){
-      var id=ph?simOrder():simBooking();
-      if(id){simN++;pLocal();toast((ph?"New order ":"New booking ")+id);refresh()}
-    }
-    if(simN<3)simT=setTimeout(tick,30000);
-  },9000);
-}
+function startSim(){} /* automatic demo orders are switched off */
 function refresh(){var ae=document.activeElement;if($("#pv")&&!SH&&!(ae&&/INPUT|SELECT/.test(ae.tagName)))draw()}
 
 function webMenu(){
