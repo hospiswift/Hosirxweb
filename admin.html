@@ -38,7 +38,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .btn.red{background:#fff;color:var(--red);border:1.5px solid var(--red)}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.btns .btn{flex:1;min-width:120px}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
-.price{width:110px;padding:8px;border:1.5px solid var(--line);border-radius:10px;text-align:right}
+.sbg{position:fixed;inset:0;background:rgba(10,25,20,.55);z-index:80;display:flex;align-items:flex-end;justify-content:center}.sh{background:#fff;width:100%;max-width:560px;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}.sh h3{margin-bottom:4px}.brow{display:grid;grid-template-columns:1.2fr 1.4fr .8fr 38px;gap:6px;margin-bottom:8px}.brow input{padding:10px;border:1.5px solid var(--line);border-radius:10px;min-width:0;font:inherit}.brow button{color:var(--red);font-weight:800}.row2{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.price{width:110px;padding:8px;border:1.5px solid var(--line);border-radius:10px;text-align:right}
 .sw{width:46px;height:26px;border-radius:99px;background:#C7D3CE;position:relative;flex:none}
 .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
 .sw[aria-checked=true]{background:var(--g)}.sw[aria-checked=true] i{left:23px}
@@ -86,7 +86,7 @@ function toast(m){var t=$("#toast");t.textContent=m;t.className="toast on";clear
 function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(function(){o.stop()},180)}catch(e){}}
 
 var TAB="orders",F="new",SRC="all",KIND="med",known=null;
-var NEXT={"new":["confirmed","Confirm order"],confirmed:["packed","Mark packed"],packed:["dispatched","Mark dispatched"],dispatched:["delivered","Mark delivered"]};
+var NEXT={confirmed:["packed","Mark packed"],packed:["dispatched","Mark dispatched"],dispatched:["delivered","Mark delivered"]};
 
 function unlock(u){$("#gate").hidden=true;$("#app").hidden=false;$("#who").textContent=u||"";RS.start();RS.watch(onData);
   $("#mode").className="mode "+(RS.db()?"live":"test");
@@ -121,8 +121,8 @@ function grp(o){return o.st==="new"?"new":(o.st==="delivered"||o.st==="cancelled
 
 function drawOrders(){
   var all=RS.orders(),n={"new":0,active:0,done:0};all.forEach(function(o){n[grp(o)]++});
-  var val=all.filter(function(o){return o.st!=="cancelled"}).reduce(function(a,o){return a+o.total},0);
-  var unpaid=all.filter(function(o){return o.st!=="cancelled"&&!o.paid}).reduce(function(a,o){return a+o.total},0);
+  var val=all.filter(function(o){return o.st!=="cancelled"}).reduce(function(a,o){return a+(o.inv?o.inv.total:o.total)},0);
+  var unpaid=all.filter(function(o){return o.st!=="cancelled"&&!o.paid}).reduce(function(a,o){return a+(o.inv?o.inv.total:o.total)},0);
   var l=all.filter(function(o){return (F==="all"||grp(o)===F)&&(SRC==="all"||o.by.src===SRC)});
   var h='<div class="stats"><div class="stat"><b>'+n["new"]+'</b><span>New orders</span></div><div class="stat"><b>'+n.active+'</b><span>In progress</span></div><div class="stat"><b>'+naira(val)+'</b><span>Order value</span></div><div class="stat"><b>'+naira(unpaid)+'</b><span>Not yet paid</span></div></div>'+
    chips([["new","New ("+n["new"]+")"],["active","In progress ("+n.active+")"],["done","Done ("+n.done+")"],["all","All ("+all.length+")"]],F,"f")+
@@ -131,16 +131,24 @@ function drawOrders(){
   if(!RS.db())h+='<p class="note">Test mode: orders from the website and the mobile app only appear here if they are hosted on the same site as this page. To receive orders from both live, set SB_URL and SB_KEY in hs-restock.js to your Supabase project on every site.</p>';
   return h;
 }
+function totOf(o){return o.inv?o.inv.total:o.total}
+function invText(o){var b=o.by;return "Invoice "+o.inv.no+" from Hosirx\nOrder "+o.id+"\n\n"+o.items.map(function(i){return i.q+" x "+i.n+" ("+i.k+") - "+naira(i.p*i.q)}).join("\n")+"\n\nDelivery: "+(o.inv.delivery?naira(o.inv.delivery):"Free")+"\nTotal: "+naira(o.inv.total)+"\n\nPlease pay this invoice in your Hosirx partner dashboard (Restock > My orders) so we can dispatch your order."}
 function oCard(o){
-  var b=o.by,nx=NEXT[o.st],hosp=b.kind==="hosp";
-  var tx="Restock order "+o.id+"\n"+b.name+" ("+(hosp?"Hospital":"Pharmacy")+")\n"+[b.addr,b.city,b.state].filter(Boolean).join(", ")+"\nPhone: "+b.phone+"\n\n"+o.items.map(function(i){return i.q+" x "+i.n+" ("+i.k+") - "+naira(i.p*i.q)}).join("\n")+"\n\nTotal: "+naira(o.total)+(o.note?"\nNote: "+o.note:"");
-  return '<div class="card"><div class="r"><div><span class="t">'+esc(o.id)+'</span> <span class="tag '+(o.st==="new"?"n":o.st==="cancelled"?"red":"")+'">'+RS.LABEL[o.st]+'</span></div><span class="s">'+since(o.t)+'</span></div>'+
+  var b=o.by,nx=NEXT[o.st],hosp=b.kind==="hosp",can=o.st==="cancelled";
+  var tx="Restock order "+o.id+"\n"+b.name+" ("+(hosp?"Hospital":"Pharmacy")+")\n"+[b.addr,b.city,b.state].filter(Boolean).join(", ")+"\nPhone: "+b.phone+"\n\n"+o.items.map(function(i){return i.q+" x "+i.n+" ("+i.k+") - "+naira(i.p*i.q)}).join("\n")+"\n\nTotal: "+naira(totOf(o))+(o.note?"\nNote: "+o.note:"");
+  var pay=o.paid?'<span class="tag">Paid · '+esc((o.payMode==="paystack"?"Paystack":o.payMode==="manual"?"Bank transfer":"Online")+(o.payRef?" "+o.payRef:""))+'</span>':(o.inv&&!can?'<span class="tag n">Awaiting payment</span>':"");
+  var act1=can?"":o.st==="new"?'<button class="btn" data-a="confirm" data-i="'+o.id+'">Confirm and send invoice</button>':(o.st==="confirmed"&&!o.paid)?'<button class="btn" disabled style="opacity:.5">Waiting for payment</button>':nx?'<button class="btn" data-a="next" data-i="'+o.id+'">'+nx[1]+'</button>':"";
+  return '<div class="card"><div class="r"><div><span class="t">'+esc(o.id)+'</span> <span class="tag '+(o.st==="new"?"n":can?"red":"")+'">'+RS.LABEL[o.st]+'</span></div><span class="s">'+since(o.t)+'</span></div>'+
    '<div style="margin-top:8px"><span class="t">'+esc(b.name)+'</span> <span class="tag '+(hosp?"h":"")+'">'+(hosp?"Hospital":"Pharmacy")+'</span> <span class="tag n">'+esc(b.src)+'</span></div>'+
    '<div class="s">'+esc([b.addr,b.city,b.state].filter(Boolean).join(", "))+(b.phone?' · <a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>':"")+'</div>'+
-   '<div class="lines">'+o.items.map(function(i){return '<div class="r"><span>'+i.q+' × '+esc(i.n)+' <span class="s">('+esc(i.k)+')</span>'+(i.rx?' <span class="tag n">Rx</span>':"")+'</span><b>'+naira(i.p*i.q)+'</b></div>'}).join("")+'</div>'+
-   '<div class="r"><b style="font-size:17px">'+naira(o.total)+'</b><label class="r s" style="gap:8px">'+(o.paid?"Paid":"Unpaid")+'<button class="sw" role="switch" aria-checked="'+(o.paid?"true":"false")+'" aria-label="Paid" data-a="paid" data-i="'+o.id+'"><i></i></button></label></div>'+
+   '<div class="lines">'+o.items.map(function(i){return '<div class="r"><span>'+i.q+' × '+esc(i.n)+' <span class="s">('+esc(i.k)+')</span>'+(i.rx?' <span class="tag n">Rx</span>':"")+'</span><b>'+naira(i.p*i.q)+'</b></div>'}).join("")+
+   (o.inv?'<div class="r s"><span>Delivery</span><span>'+(o.inv.delivery?naira(o.inv.delivery):"Free")+'</span></div>':"")+'</div>'+
+   '<div class="r"><b style="font-size:17px">'+naira(totOf(o))+'</b>'+pay+'</div>'+
+   (o.paid&&o.payMode==="paystack"?'<div class="s" style="margin-top:6px">Check reference '+esc(o.payRef||"")+' in your Paystack dashboard before dispatch.</div>':"")+
+   (o.inv&&!can?'<label class="r s" style="margin-top:8px"><span>Mark as paid (bank transfer)</span><button class="sw" role="switch" aria-checked="'+(o.paid?"true":"false")+'" aria-label="Paid" data-a="paid" data-i="'+o.id+'"><i></i></button></label>':"")+
    (o.note?'<div class="s" style="margin-top:6px">Note: '+esc(o.note)+'</div>':"")+
-   '<div class="btns">'+(nx?'<button class="btn" data-a="next" data-i="'+o.id+'">'+nx[1]+'</button>':"")+'<button class="btn out" data-a="copy" data-i="'+o.id+'">Copy details</button>'+(o.st!=="delivered"&&o.st!=="cancelled"?'<button class="btn red" data-a="cancel" data-i="'+o.id+'">Cancel</button>':"")+'</div>'+
+   '<div class="btns">'+act1+(o.inv?'<button class="btn out" data-a="invprint" data-i="'+o.id+'">Invoice (print or PDF)</button><button class="btn out" data-a="invmail" data-i="'+o.id+'">Email invoice</button><button class="btn out" data-a="invwa" data-i="'+o.id+'">WhatsApp invoice</button>':"")+
+   '<button class="btn out" data-a="copy" data-i="'+o.id+'">Copy details</button>'+(o.st!=="delivered"&&!can?'<button class="btn red" data-a="cancel" data-i="'+o.id+'">Cancel</button>':"")+'</div>'+
    '<textarea hidden id="tx'+o.id+'">'+esc(tx)+'</textarea></div>';
 }
 /*CSV*/
@@ -156,29 +164,48 @@ function parseCSV(t){
   if(c||r.length)endRow();
   return rows;
 }
+function normExp(s){s=String(s||"").trim();if(!s)return "";var m;
+  if(m=s.match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/)){var y=+m[1],mo=+m[2],d=m[3]?+m[3]:new Date(y,mo,0).getDate();if(mo<1||mo>12||d<1||d>31)return null;return y+"-"+("0"+mo).slice(-2)+"-"+("0"+d).slice(-2)}
+  if(m=s.match(/^(\d{1,2})\/(\d{4})$/))return normExp(m[2]+"-"+m[1]);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))return normExp(m[3]+"-"+m[2]+"-"+m[1]);
+  return null}
 function csvToMap(text){
-  var rows=parseCSV(text),out={map:{},bad:[],nw:0,up:0,err:""};
+  var rows=parseCSV(text),out={map:{},bad:[],nw:0,up:0,err:""},bat={};
   if(!rows.length){out.err="The file is empty.";return out}
   var hd=rows.shift().map(function(x){return x.trim().toLowerCase()});
   var ix=function(n){return hd.indexOf(n)};
-  if(ix("name")<0||ix("price")<0||ix("kind")<0){out.err="The file needs these columns: kind, name, pack, category, price, prescription, available.";return out}
+  if(ix("name")<0||ix("price")<0||ix("kind")<0){out.err="The file needs these columns: kind, name, pack, category, price, prescription, available (and optionally stock, lot, expiry).";return out}
   rows.forEach(function(r,n){
-    var g=function(k){var j=ix(k);return j<0?"":String(r[j]||"").trim()};
+    var g=function(k){var j=ix(k);return j<0?"":String(r[j]||"").trim()},rowNo="Row "+(n+2)+": "+(g("name")||"(no name)");
     var kd=/^equip/i.test(g("kind"))?"equip":/^med/i.test(g("kind"))?"med":"";
     var p=Number(g("price").replace(/[₦,\s]/g,""));
-    if(!kd||!g("name")||!(p>0)){out.bad.push("Row "+(n+2)+": "+(g("name")||"(no name)")+" needs kind, name and a price");return}
+    if(!kd||!g("name")||!(p>0)){out.bad.push(rowNo+" needs kind, name and a price");return}
     var ex=RS.items(kd).filter(function(x){return x.n.toLowerCase()===g("name").toLowerCase()})[0];
     var id=ex?ex.id:"c_"+kd+"_"+g("name").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40);
     var on=/^(no|n|0|false|off)$/i.test(g("available"))?0:1,base=ex&&!/^c_/.test(ex.id);
-    out.map[id]=base?{p:Math.round(p),on:on}:{n:g("name"),k:g("pack"),c:g("category")||"Other",p:Math.round(p),kind:kd,rx:/^(yes|y|1|true|rx)$/i.test(g("prescription"))?1:0,on:on};
-    if(ex)out.up++;else out.nw++;
+    if(g("stock")!==""){
+      var q=Number(g("stock").replace(/,/g,"")),ee=normExp(g("expiry"));
+      if(!(q>=0)||Math.floor(q)!==q){out.bad.push(rowNo+" has an invalid stock number");return}
+      if(ee===null){out.bad.push(rowNo+" has an invalid expiry date (use YYYY-MM-DD or YYYY-MM)");return}
+      if(kd==="med"&&!ee){out.bad.push(rowNo+" needs an expiry date");return}
+      (bat[id]=bat[id]||[]).push({lot:g("lot"),exp:ee,q:q});
+    }
+    var e=base?entry(ex,{p:Math.round(p),on:on}):{n:g("name"),k:g("pack"),c:g("category")||"Other",p:Math.round(p),kind:kd,rx:/^(yes|y|1|true|rx)$/i.test(g("prescription"))?1:0,on:on,batches:ex&&ex.batches};
+    if(!e.batches)delete e.batches;
+    if(!out.map[id]){if(ex)out.up++;else out.nw++}
+    out.map[id]=e;
   });
+  Object.keys(bat).forEach(function(id){if(out.map[id])out.map[id].batches=bat[id].sort(function(a,b){return (a.exp||"9999").localeCompare(b.exp||"9999")})});
   return out;
 }
 function catToCSV(){
   var q=function(s){s=String(s==null?"":s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  var l=["kind,name,pack,category,price,prescription,available"];
-  ["med","equip"].forEach(function(k){RS.items(k).forEach(function(x){l.push([k,x.n,x.k,x.c,x.p,x.rx?"yes":"no",x.on?"yes":"no"].map(q).join(","))})});
+  var l=["kind,name,pack,category,price,prescription,available,stock,lot,expiry"];
+  ["med","equip"].forEach(function(k){RS.items(k).forEach(function(x){
+    var base=[k,x.n,x.k,x.c,x.p,x.rx?"yes":"no",x.on?"yes":"no"];
+    if(x.batches&&x.batches.length)x.batches.forEach(function(b){l.push(base.concat([b.q,b.lot,b.exp]).map(q).join(","))});
+    else l.push(base.concat(["","",""]).map(q).join(","));
+  })});
   return l.join("\n");
 }
 function importCsv(e){
@@ -194,12 +221,44 @@ function importCsv(e){
 }
 function dlCSV(){var b=new Blob([catToCSV()],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="hosirx-catalogue.csv";document.body.appendChild(a);a.click();a.remove()}
 /*END*/
+function entry(x,patch){var e=/^c_/.test(x.id)?{n:x.n,k:x.k,c:x.c,kind:x.kind,rx:x.rx?1:0}:{};e.p=x.p;e.on=x.on?1:0;if(x.batches)e.batches=x.batches;for(var k in patch)e[k]=patch[k];return e}
 function drawCat(){
-  var h=chips([["med","Medication"],["equip","Equipment"]],KIND,"kind")+'<div class="btns" style="margin:0 0 12px"><label class="btn" style="text-align:center;cursor:pointer">Import CSV<input type="file" id="csvIn" accept=".csv,text/csv" hidden></label><button class="btn out" data-a="dl">Download CSV</button></div><p class="s" style="margin-bottom:12px">Set the price partners pay and switch items off when you are out of supply. Changes show in every pharmacy and hospital within a few seconds.</p>';
+  var t=new Date().toISOString().slice(0,10);
+  var h=chips([["med","Medication"],["equip","Equipment"]],KIND,"kind")+'<div class="btns" style="margin:0 0 12px"><label class="btn" style="text-align:center;cursor:pointer">Import CSV<input type="file" id="csvIn" accept=".csv,text/csv" hidden></label><button class="btn out" data-a="dl">Download CSV</button></div><p class="s" style="margin-bottom:12px">Set prices, switch items off, and keep stock and expiry dates up to date. Partners see the available quantity and earliest expiry before they order.</p>';
   return h+RS.items(KIND).map(function(x){
+    var f=RS.info(x),exb=(x.batches||[]).some(function(b){return b.q>0&&b.exp&&b.exp<t});
+    var st=f.tracked?(f.stock<=0?'<span class="tag red">Out of stock</span>':f.avail<=10?'<span class="tag n">Low: '+f.avail+' available</span>':'<span class="tag">'+f.avail+' available</span>')+(f.reserved?' <span class="s">('+f.reserved+' reserved)</span>':""):'<span class="tag n">Stock not tracked</span>';
     return '<div class="card"><div class="r"><div><div class="t">'+esc(x.n)+'</div><div class="s">'+esc(x.k)+' · '+esc(x.c)+'</div></div>'+
-     '<div class="r"><input class="price" inputmode="numeric" value="'+x.p+'" data-a="price" data-i="'+x.id+'" aria-label="Price for '+esc(x.n)+'"><button class="sw" role="switch" aria-checked="'+(x.on?"true":"false")+'" aria-label="Available" data-a="avail" data-i="'+x.id+'"><i></i></button></div></div></div>'
+     '<div class="r"><input class="price" inputmode="numeric" value="'+x.p+'" data-a="price" data-i="'+x.id+'" aria-label="Price for '+esc(x.n)+'"><button class="sw" role="switch" aria-checked="'+(x.on?"true":"false")+'" aria-label="Available" data-a="avail" data-i="'+x.id+'"><i></i></button></div></div>'+
+     '<div class="row2">'+st+(f.exp?' <span class="s">Earliest expiry '+RS.fmtExp(f.exp)+'</span>':"")+(f.short?' <span class="tag n">Short expiry</span>':"")+(exb?' <span class="tag red">Expired batch</span>':"")+'<button class="btn out" style="padding:7px 12px;margin-left:auto" data-a="stock" data-i="'+x.id+'">Manage stock</button></div></div>'
   }).join("");
+}
+function openStock(id){
+  var x=RS.item(id);if(!x)return;
+  var rows=(x.batches||[]).map(function(b){return {lot:b.lot||"",exp:b.exp||"",q:b.q}});if(!rows.length)rows=[{lot:"",exp:"",q:""}];
+  var d=document.createElement("div");d.className="sbg";document.body.appendChild(d);
+  function close(){d.remove()}
+  function keep(){d.querySelectorAll(".brow").forEach(function(r,n){rows[n]={lot:r.children[0].value,exp:r.children[1].value,q:r.children[2].value}})}
+  function draw2(err){
+    d.innerHTML='<div class="sh" role="dialog" aria-modal="true" aria-label="Manage stock"><h3>'+esc(x.n)+'</h3><div class="s" style="margin-bottom:12px">'+esc(x.k)+'. One row per batch. Earliest expiry ships first. Expired batches are never offered to partners.</div>'+
+     '<div class="s" style="display:grid;grid-template-columns:1.2fr 1.4fr .8fr 38px;gap:6px;margin-bottom:4px"><span>Batch / lot</span><span>Expiry date</span><span>Qty</span><span></span></div>'+
+     rows.map(function(r,n){return '<div class="brow"><input value="'+esc(r.lot)+'" placeholder="e.g. B2231" aria-label="Batch"><input type="date" value="'+esc(r.exp)+'" aria-label="Expiry date"><input type="number" min="0" value="'+esc(r.q)+'" aria-label="Quantity"><button data-rm="'+n+'" aria-label="Remove batch">✕</button></div>'}).join("")+
+     '<button class="btn out" id="addb" style="margin:4px 0 10px">+ Add batch</button><div class="s" style="color:var(--red);margin-bottom:8px" role="alert">'+(err||"")+'</div><div class="btns"><button class="btn out" id="scn">Cancel</button><button class="btn" id="ssv">Save stock</button></div></div>';
+    d.querySelector("#addb").onclick=function(){keep();rows.push({lot:"",exp:"",q:""});draw2()};
+    d.querySelectorAll("[data-rm]").forEach(function(b){b.onclick=function(){keep();rows.splice(+b.dataset.rm,1);if(!rows.length)rows=[{lot:"",exp:"",q:""}];draw2()}});
+    d.querySelector("#scn").onclick=close;d.onclick=function(e){if(e.target===d)close()};
+    d.querySelector("#ssv").onclick=function(){
+      keep();var out=[],bad="";
+      rows.forEach(function(r){if(!r.lot&&!r.exp&&r.q==="")return;var q=Number(r.q);
+        if(!(q>=0)||Math.floor(q)!==q){bad="Quantity must be a whole number (0 or more).";return}
+        if(x.kind==="med"&&!r.exp){bad="Every medicine batch needs an expiry date.";return}
+        out.push({lot:r.lot.trim(),exp:r.exp,q:q})});
+      if(bad){draw2(bad);return}
+      out.sort(function(a,b){return (a.exp||"9999").localeCompare(b.exp||"9999")});
+      RS.setCat(id,entry(x,{batches:out.length?out:undefined}),function(ok){if(ok){close();toast("Stock saved");draw()}else draw2("Could not save. Check your connection and try again.")});
+    };
+  }
+  draw2();
 }
 function draw(){
   var m=$("#main");m.innerHTML=TAB==="orders"?drawOrders():drawCat();
@@ -210,15 +269,60 @@ function draw(){
     else el.onclick=function(){act(el.dataset.a,el.dataset.i)};
   });
 }
+function sendInv(o,how){
+  var b=o.by,txt=invText(o);
+  if(how==="mail"){if(!b.email){toast("No email on this order. Use WhatsApp or print.");return}location.href="mailto:"+encodeURIComponent(b.email)+"?subject="+encodeURIComponent("Invoice "+o.inv.no+" from Hosirx")+"&body="+encodeURIComponent(txt);return}
+  var ph=String(b.phone||"").replace(/\D/g,"");if(!ph){toast("No phone number on this order");return}
+  if(ph.charAt(0)==="0")ph="234"+ph.slice(1);
+  window.open("https://wa.me/"+ph+"?text="+encodeURIComponent(txt),"_blank");
+}
+function plan(o){
+  var ch={},alloc=[],short=[],t=new Date().toISOString().slice(0,10);
+  o.items.forEach(function(i){
+    var it=RS.item(i.id);if(!it||!it.batches||!it.batches.length)return;
+    var bs=JSON.parse(JSON.stringify(it.batches)),need=i.q;
+    bs.filter(function(b){return b.q>0&&(!b.exp||b.exp>=t)}).sort(function(a,b){return (a.exp||"9999").localeCompare(b.exp||"9999")}).forEach(function(b){
+      if(need<=0)return;var take=Math.min(b.q,need);b.q-=take;need-=take;alloc.push({id:i.id,lot:b.lot||"",exp:b.exp||"",q:take})});
+    if(need>0)short.push(i.n+" (short by "+need+")");
+    ch[i.id]=entry(it,{batches:bs});
+  });
+  return {ch:ch,alloc:alloc,short:short};
+}
 function act(a,i,v){
   var o=RS.get(i),x;
-  if(a==="next"&&o){var nx=NEXT[o.st];o.st=nx[0];o.log=(o.log||[]).concat([{st:nx[0],t:Date.now()}]);RS.update(o,function(ok){toast(ok?"Order "+o.id+": "+RS.LABEL[o.st]:"Could not save. Try again.");draw()});return}
-  if(a==="paid"&&o){o.paid=!o.paid;RS.update(o,function(){draw()});return}
-  if(a==="cancel"&&o){if(!confirm("Cancel order "+o.id+"?"))return;o.st="cancelled";o.log=(o.log||[]).concat([{st:"cancelled",t:Date.now()}]);RS.update(o,function(){draw()});return}
+  if(a==="confirm"&&o){
+    var pl=plan(o);
+    if(pl.short.length){alert("Not enough stock:\n"+pl.short.join("\n")+"\n\nUpdate the stock in the Catalogue tab, or cancel this order.");return}
+    var df=prompt("Delivery fee for this order in naira (enter 0 for free delivery):","0");if(df===null)return;
+    df=Number(String(df).replace(/[,\s₦]/g,""));if(!(df>=0)){toast("Enter a valid delivery fee");return}
+    var sub=o.items.reduce(function(a,x){return a+x.p*x.q},0);
+    o.inv={no:"INV-"+String(o.id).replace(/^RO/,""),t:Date.now(),delivery:Math.round(df),total:sub+Math.round(df)};
+    o.st="confirmed";o.deducted=true;o.alloc=pl.alloc;o.log=(o.log||[]).concat([{st:"confirmed",t:Date.now()}]);
+    var save=function(){RS.update(o,function(ok){toast(ok?"Invoice "+o.inv.no+" sent to "+o.by.name+". Stock updated":"Could not save the order. Try again.");draw()})};
+    if(Object.keys(pl.ch).length)RS.setCatMany(pl.ch,function(ok){if(!ok){toast("Could not update stock. Try again.");return}save()});else save();
+    return;
+  }
+  if(a==="next"&&o){var nx=NEXT[o.st];if(o.st==="confirmed"&&!o.paid){toast("Wait for payment before packing");return}o.st=nx[0];o.log=(o.log||[]).concat([{st:nx[0],t:Date.now()}]);RS.update(o,function(ok){toast(ok?"Order "+o.id+": "+RS.LABEL[o.st]:"Could not save. Try again.");draw()});return}
+  if(a==="paid"&&o){o.paid=!o.paid;if(o.paid){o.payMode=o.payMode||"manual";o.payRef=o.payRef||"Bank transfer";o.paidAt=Date.now()}else{o.payMode="";o.payRef="";o.paidAt=0}RS.update(o,function(){draw()});return}
+  if(a==="invprint"&&o){window.open(URL.createObjectURL(new Blob([RS.invoiceHTML(o)],{type:"text/html"})),"_blank");return}
+  if(a==="invmail"&&o){sendInv(o,"mail");return}
+  if(a==="invwa"&&o){sendInv(o,"wa");return}
+  if(a==="cancel"&&o){
+    if(!confirm("Cancel order "+o.id+"?"+(o.deducted?"\n\nThe reserved stock will go back on your shelf.":"")))return;
+    var ch={};
+    if(o.deducted&&o.alloc&&o.alloc.length){
+      o.alloc.forEach(function(al){var it=RS.item(al.id);if(!it)return;var cur=ch[al.id]||entry(it,{batches:JSON.parse(JSON.stringify(it.batches||[]))});
+        var b=cur.batches.filter(function(y){return (y.lot||"")===al.lot&&(y.exp||"")===al.exp})[0];if(b)b.q+=al.q;else cur.batches.push({lot:al.lot,exp:al.exp,q:al.q});ch[al.id]=cur});
+      o.deducted=false;o.alloc=[];
+    }
+    o.st="cancelled";o.log=(o.log||[]).concat([{st:"cancelled",t:Date.now()}]);
+    if(Object.keys(ch).length)RS.setCatMany(ch,function(){RS.update(o,function(){draw()})});else RS.update(o,function(){draw()});
+    return;
+  }
   if(a==="copy"){var t=$("#tx"+i);if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(function(){toast("Copied. Paste it into WhatsApp or your dispatch sheet")});else{t.hidden=false;t.select();document.execCommand("copy");t.hidden=true;toast("Copied")}return}
-  if(a==="price"){x=RS.item(i);var n=Number(String(v).replace(/[,\s]/g,""));if(!(n>0)){toast("Enter a price in naira");draw();return}RS.setCat(i,{p:Math.round(n),on:x.on?1:0},function(){toast("Price updated");draw()});return}
-  if(a==="dl"){dlCSV();return}
-  if(a==="avail"){x=RS.item(i);RS.setCat(i,{p:x.p,on:x.on?0:1},function(){draw()});return}
+  if(a==="stock"){openStock(i);return}
+  if(a==="price"){x=RS.item(i);var n=Number(String(v).replace(/[,\s]/g,""));if(!(n>0)){toast("Enter a price in naira");draw();return}RS.setCat(i,entry(x,{p:Math.round(n)}),function(){toast("Price updated");draw()});return}
+  if(a==="avail"){x=RS.item(i);RS.setCat(i,entry(x,{on:x.on?0:1}),function(){draw()});return}
 }
 window.addEventListener("focus",function(){document.title="Hosirx Admin – Restock orders"});
 })();
