@@ -67,7 +67,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 <div id="app" hidden>
   <header>
     <div class="top"><div class="brand">Hosirx <span>Admin</span></div><span class="mode" id="mode"></span><span class="who" id="who"></span><button class="so" id="so">Sign out</button></div>
-    <div class="tabs"><button data-t="orders" class="on" id="tOrders">Orders</button><button data-t="cat" id="tCat">Catalogue and prices</button></div>
+    <div class="tabs"><button data-t="orders" class="on" id="tOrders">Orders</button><button data-t="cat" id="tCat">Catalogue and prices</button><button data-t="orgs" id="tOrgs">Organisations</button></div>
   </header>
   <main id="main"></main>
 </div>
@@ -106,7 +106,7 @@ $("#lf").onsubmit=function(e){
 $("#so").onclick=function(){RS.logout();location.reload()};
 RS.restore().then(function(u){if(u)unlock(u)});
 
-document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});draw()}});
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){TAB=b.dataset.t;if(TAB==="orgs")loadOrgs();document.querySelectorAll(".tabs button").forEach(function(x){x.classList.toggle("on",x===b)});draw()}});
 
 function onData(){
   var ids=RS.orders().map(function(o){return o.id});
@@ -136,7 +136,8 @@ function invText(o){var b=o.by;return "Invoice "+o.inv.no+" from Hosirx\nOrder "
 function oCard(o){
   var b=o.by,nx=NEXT[o.st],hosp=b.kind==="hosp",can=o.st==="cancelled";
   var tx="Restock order "+o.id+"\n"+b.name+" ("+(hosp?"Hospital":"Pharmacy")+")\n"+[b.addr,b.city,b.state].filter(Boolean).join(", ")+"\nPhone: "+b.phone+"\n\n"+o.items.map(function(i){return i.q+" x "+i.n+" ("+i.k+") - "+naira(i.p*i.q)}).join("\n")+"\n\nTotal: "+naira(totOf(o))+(o.note?"\nNote: "+o.note:"");
-  var pay=o.paid?'<span class="tag">Paid · '+esc((o.payMode==="paystack"?"Paystack":o.payMode==="manual"?"Bank transfer":"Online")+(o.payRef?" "+o.payRef:""))+'</span>':(o.inv&&!can?'<span class="tag n">Awaiting payment</span>':"");
+  var rv=o.pay&&o.pay.state==="review"&&!o.paid&&!can;
+  var pay=o.paid?'<span class="tag">Paid · '+esc(payLabel(o.payMode)+(o.payRef?" "+o.payRef:""))+'</span>':rv?'<span class="tag n">Receipt to check</span>':(o.inv&&!can?'<span class="tag n">'+(o.pay&&o.pay.state==="rejected"?"Receipt rejected":"Awaiting payment")+'</span>':"");
   var act1=can?"":o.st==="new"?'<button class="btn" data-a="confirm" data-i="'+o.id+'">Confirm and send invoice</button>':(o.st==="confirmed"&&!o.paid)?'<button class="btn" disabled style="opacity:.5">Waiting for payment</button>':nx?'<button class="btn" data-a="next" data-i="'+o.id+'">'+nx[1]+'</button>':"";
   return '<div class="card"><div class="r"><div><span class="t">'+esc(o.id)+'</span> <span class="tag '+(o.st==="new"?"n":can?"red":"")+'">'+RS.LABEL[o.st]+'</span></div><span class="s">'+since(o.t)+'</span></div>'+
    '<div style="margin-top:8px"><span class="t">'+esc(b.name)+'</span> <span class="tag '+(hosp?"h":"")+'">'+(hosp?"Hospital":"Pharmacy")+'</span> <span class="tag n">'+esc(b.src)+'</span></div>'+
@@ -144,6 +145,7 @@ function oCard(o){
    '<div class="lines">'+o.items.map(function(i){return '<div class="r"><span>'+i.q+' × '+esc(i.n)+' <span class="s">('+esc(i.k)+')</span>'+(i.rx?' <span class="tag n">Rx</span>':"")+'</span><b>'+naira(i.p*i.q)+'</b></div>'}).join("")+
    (o.inv?'<div class="r s"><span>Delivery</span><span>'+(o.inv.delivery?naira(o.inv.delivery):"Free")+'</span></div>':"")+'</div>'+
    '<div class="r"><b style="font-size:17px">'+naira(totOf(o))+'</b>'+pay+'</div>'+
+   (rv?'<div class="card" style="background:#FFF8EC;border-color:#F0D9A8;margin:10px 0 0"><b>Payment receipt to check</b><div class="s">'+esc(payLabel(o.pay.method))+' · reference '+esc(o.payRef||"")+'</div><div class="btns"><button class="btn out" data-a="rview" data-i="'+o.id+'">View receipt</button><button class="btn" data-a="payok" data-i="'+o.id+'">Confirm payment received</button><button class="btn red" data-a="payno" data-i="'+o.id+'">Reject</button></div></div>':"")+
    (o.paid&&o.payMode==="paystack"?'<div class="s" style="margin-top:6px">Check reference '+esc(o.payRef||"")+' in your Paystack dashboard before dispatch.</div>':"")+
    (o.inv&&!can?'<label class="r s" style="margin-top:8px"><span>Mark as paid (bank transfer)</span><button class="sw" role="switch" aria-checked="'+(o.paid?"true":"false")+'" aria-label="Paid" data-a="paid" data-i="'+o.id+'"><i></i></button></label>':"")+
    (o.note?'<div class="s" style="margin-top:6px">Note: '+esc(o.note)+'</div>':"")+
@@ -221,16 +223,49 @@ function importCsv(e){
 }
 function dlCSV(){var b=new Blob([catToCSV()],{type:"text/csv"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="hosirx-catalogue.csv";document.body.appendChild(a);a.click();a.remove()}
 /*END*/
-function entry(x,patch){var e=/^c_/.test(x.id)?{n:x.n,k:x.k,c:x.c,kind:x.kind,rx:x.rx?1:0}:{};e.p=x.p;e.on=x.on?1:0;if(x.batches)e.batches=x.batches;for(var k in patch)e[k]=patch[k];return e}
+function photoUp(id,file){
+  if(!file)return;var x=RS.item(id);if(!x)return;toast("Uploading photo…");
+  RS.img(file,640,.8,true).then(function(b){return RS.upload(id+"-"+Date.now()+".jpg",b)})
+   .then(function(url){RS.setCat(id,entry(x,{img:url}),function(ok){toast(ok?"Photo saved. Partners will see it":"Could not save the photo link");draw()})})
+   .catch(function(e){toast(/not found|bucket|row-level|policy|unauthorized|403|400/i.test(e.message)?"Photo storage is not set up yet. Run migration 002 in Supabase (see supabase/README.txt).":e.message)});
+}
+function viewImg(title,url){
+  var d=document.createElement("div");d.className="sbg";
+  d.innerHTML='<div class="sh" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><h3>'+esc(title)+'</h3><img src="'+esc(url)+'" alt="'+esc(title)+'" style="width:100%;border-radius:12px;margin:8px 0"><div class="btns"><button class="btn out" id="imx">Close</button></div></div>';
+  document.body.appendChild(d);d.querySelector("#imx").onclick=function(){d.remove()};d.onclick=function(e){if(e.target===d)d.remove()};
+}
+function payLabel(m){return {paystack:"Paystack",manual:"Bank transfer",bank:"Bank transfer",ussd:"USSD",online:"Card"}[m]||"Online"}
+function entry(x,patch){var e=/^c_/.test(x.id)?{n:x.n,k:x.k,c:x.c,kind:x.kind,rx:x.rx?1:0}:{};e.p=x.p;e.on=x.on?1:0;if(x.batches)e.batches=x.batches;if(x.img)e.img=x.img;for(var k in patch)e[k]=patch[k];return e}
+var ORGS=null,ORGERR="";
+function loadOrgs(){
+  ORGS=null;ORGERR="";draw();
+  RS.rest("organizations?select=id,name,type,city,state,phone,email,address,is_verified,created_at&order=created_at.desc")
+   .then(function(r){ORGS=r||[];draw()}).catch(function(e){ORGS=[];ORGERR=e.message;draw()});
+}
+function drawOrgs(){
+  if(ORGS===null)return '<div class="empty">Loading…</div>';
+  var pend=ORGS.filter(function(o){return !o.is_verified});
+  var h='<div class="stats"><div class="stat"><b>'+pend.length+'</b><span>Awaiting verification</span></div><div class="stat"><b>'+(ORGS.length-pend.length)+'</b><span>Verified</span></div></div>';
+  if(ORGERR)h+='<div class="card"><span class="tag red">Could not load</span> <span class="s">'+esc(ORGERR)+'</span></div>';
+  h+='<p class="s" style="margin-bottom:12px">Check each licence (PCN for pharmacies, state health ministry and MDCN for hospitals) before you verify. Patients only see verified organisations.</p>';
+  h+=ORGS.length?'<div class="grid">'+ORGS.map(function(o){
+    var hosp=o.type==="hospital";
+    return '<div class="card"><div class="r"><div><span class="t">'+esc(o.name)+'</span> <span class="tag '+(hosp?"h":"")+'">'+(hosp?"Hospital":"Pharmacy")+'</span></div><span class="tag '+(o.is_verified?"":"n")+'">'+(o.is_verified?"Verified":"Pending")+'</span></div>'+
+     '<div class="s" style="margin-top:6px">'+esc([o.address,o.city,o.state].filter(Boolean).join(", "))+'</div>'+
+     '<div class="s">'+(o.phone?'<a href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a>':"")+(o.email?' · <a href="mailto:'+esc(o.email)+'">'+esc(o.email)+'</a>':"")+' · '+since(new Date(o.created_at).getTime())+'</div>'+
+     '<div class="btns"><button class="btn'+(o.is_verified?" red":"")+'" data-a="'+(o.is_verified?"unverify":"verify")+'" data-i="'+esc(o.id)+'">'+(o.is_verified?"Remove verification":"Verify organisation")+'</button></div></div>'
+  }).join("")+'</div>':'<div class="empty">No organisations yet. If you expect some, check that your admin account is set as platform admin (see supabase/README.txt).</div>';
+  return h;
+}
 function drawCat(){
   var t=new Date().toISOString().slice(0,10);
   var h=chips([["med","Medication"],["equip","Equipment"]],KIND,"kind")+'<div class="btns" style="margin:0 0 12px"><label class="btn" style="text-align:center;cursor:pointer">Import CSV<input type="file" id="csvIn" accept=".csv,text/csv" hidden></label><button class="btn out" data-a="dl">Download CSV</button></div><p class="s" style="margin-bottom:12px">Set prices, switch items off, and keep stock and expiry dates up to date. Partners see the available quantity and earliest expiry before they order.</p>';
   return h+RS.items(KIND).map(function(x){
     var f=RS.info(x),exb=(x.batches||[]).some(function(b){return b.q>0&&b.exp&&b.exp<t});
     var st=f.tracked?(f.stock<=0?'<span class="tag red">Out of stock</span>':f.avail<=10?'<span class="tag n">Low: '+f.avail+' available</span>':'<span class="tag">'+f.avail+' available</span>')+(f.reserved?' <span class="s">('+f.reserved+' reserved)</span>':""):'<span class="tag n">Stock not tracked</span>';
-    return '<div class="card"><div class="r"><div><div class="t">'+esc(x.n)+'</div><div class="s">'+esc(x.k)+' · '+esc(x.c)+'</div></div>'+
+    return '<div class="card"><div class="r"><div style="display:flex;gap:10px;align-items:center;min-width:0">'+(x.img?'<img src="'+esc(x.img)+'" alt="'+esc(x.n)+'" loading="lazy" style="width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none">':'<div style="width:52px;height:52px;border-radius:10px;background:#eef2ef;flex:none"></div>')+'<div><div class="t">'+esc(x.n)+'</div><div class="s">'+esc(x.k)+' · '+esc(x.c)+'</div></div></div>'+
      '<div class="r"><input class="price" inputmode="numeric" value="'+x.p+'" data-a="price" data-i="'+x.id+'" aria-label="Price for '+esc(x.n)+'"><button class="sw" role="switch" aria-checked="'+(x.on?"true":"false")+'" aria-label="Available" data-a="avail" data-i="'+x.id+'"><i></i></button></div></div>'+
-     '<div class="row2">'+st+(f.exp?' <span class="s">Earliest expiry '+RS.fmtExp(f.exp)+'</span>':"")+(f.short?' <span class="tag n">Short expiry</span>':"")+(exb?' <span class="tag red">Expired batch</span>':"")+'<button class="btn out" style="padding:7px 12px;margin-left:auto" data-a="stock" data-i="'+x.id+'">Manage stock</button></div></div>'
+     '<div class="row2">'+st+(f.exp?' <span class="s">Earliest expiry '+RS.fmtExp(f.exp)+'</span>':"")+(f.short?' <span class="tag n">Short expiry</span>':"")+(exb?' <span class="tag red">Expired batch</span>':"")+'<label class="btn out" style="padding:7px 12px;margin-left:auto;cursor:pointer">'+(x.img?"Change photo":"Add photo")+'<input type="file" accept="image/*" data-ph="'+x.id+'" hidden></label><button class="btn out" style="padding:7px 12px" data-a="stock" data-i="'+x.id+'">Manage stock</button></div></div>'
   }).join("");
 }
 function openStock(id){
@@ -261,8 +296,9 @@ function openStock(id){
   draw2();
 }
 function draw(){
-  var m=$("#main");m.innerHTML=TAB==="orders"?drawOrders():drawCat();
+  var m=$("#main");m.innerHTML=TAB==="orders"?drawOrders():TAB==="orgs"?drawOrgs():drawCat();
   var ci=$("#csvIn");if(ci)ci.onchange=importCsv;
+  m.querySelectorAll("input[data-ph]").forEach(function(i){i.onchange=function(){photoUp(i.dataset.ph,i.files[0])}});
   m.querySelectorAll(".chip").forEach(function(b){b.onclick=function(){var k=b.dataset.k;if(k==="f")F=b.dataset.v;else if(k==="src")SRC=b.dataset.v;else KIND=b.dataset.v;draw()}});
   m.querySelectorAll("[data-a]").forEach(function(el){
     if(el.tagName==="INPUT")el.onchange=function(){act(el.dataset.a,el.dataset.i,el.value)};
@@ -289,6 +325,11 @@ function plan(o){
   return {ch:ch,alloc:alloc,short:short};
 }
 function act(a,i,v){
+  if(a==="verify"||a==="unverify"){
+    RS.rest("organizations?id=eq."+encodeURIComponent(i),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({is_verified:a==="verify"})})
+     .then(function(){toast(a==="verify"?"Organisation verified":"Verification removed");loadOrgs()}).catch(function(e){toast(e.message)});
+    return;
+  }
   var o=RS.get(i),x;
   if(a==="confirm"&&o){
     var pl=plan(o);
@@ -304,6 +345,9 @@ function act(a,i,v){
   }
   if(a==="next"&&o){var nx=NEXT[o.st];if(o.st==="confirmed"&&!o.paid){toast("Wait for payment before packing");return}o.st=nx[0];o.log=(o.log||[]).concat([{st:nx[0],t:Date.now()}]);RS.update(o,function(ok){toast(ok?"Order "+o.id+": "+RS.LABEL[o.st]:"Could not save. Try again.");draw()});return}
   if(a==="paid"&&o){o.paid=!o.paid;if(o.paid){o.payMode=o.payMode||"manual";o.payRef=o.payRef||"Bank transfer";o.paidAt=Date.now()}else{o.payMode="";o.payRef="";o.paidAt=0}RS.update(o,function(){draw()});return}
+  if(a==="rview"&&o){RS.receiptUrl(o.pay).then(function(u){if(!u){toast("No receipt was attached");return}viewImg("Payment receipt "+o.id,u)}).catch(function(e){toast(e.message)});return}
+  if(a==="payok"&&o){o.paid=true;o.payMode=(o.pay&&o.pay.method)||"manual";o.paidAt=Date.now();o.pay=Object.assign({},o.pay,{state:"confirmed"});RS.update(o,function(ok){toast(ok?"Payment confirmed":"Could not save. Try again.");draw()});return}
+  if(a==="payno"&&o){var why=prompt("Why is the receipt not accepted? The partner will see this:","");if(why===null)return;o.paid=false;o.pay=Object.assign({},o.pay,{state:"rejected",reason:why.trim()});RS.update(o,function(){toast("Receipt rejected. The partner can pay again");draw()});return}
   if(a==="invprint"&&o){window.open(URL.createObjectURL(new Blob([RS.invoiceHTML(o)],{type:"text/html"})),"_blank");return}
   if(a==="invmail"&&o){sendInv(o,"mail");return}
   if(a==="invwa"&&o){sendInv(o,"wa");return}

@@ -98,7 +98,7 @@
   };
 
   /* ===== payment gateway =====
-     HS.pay({amount, title, email}) -> Promise of {ref, method, amount, at} or null if closed before paying.
+     HS.pay({amount, title, email, receipt}) -> Promise of {ref, method, amount, at, receipt} or null if closed (receipt:true makes bank transfer and USSD require an uploaded receipt image) before paying.
      Demo checkout by default (card, bank transfer, USSD). To go live with Paystack set
      HS.config.paystackKey = "pk_live_..." and verify every transaction on your server before you
      confirm an order or booking. */
@@ -118,7 +118,7 @@
     ".hsp-box{background:#F2F7F4;border-radius:14px;padding:14px;margin-bottom:12px;font-size:14px;line-height:1.5}.hsp-box b{font-size:20px;letter-spacing:1px;display:block;margin:2px 0}" +
     ".hsp-note{font-size:12px;color:#5D6F68;text-align:center;margin-top:12px}.hsp-hint{font-size:12px;color:#5D6F68;margin:-2px 0 12px}" +
     ".hsp-ok{text-align:center;padding:10px 0}.hsp-ok i{display:grid;place-items:center;width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:#E3F4EC;color:#0B7A55;font-size:32px;font-style:normal}";
-  function pcss() { if (document.getElementById("hsp-css")) return; var s = document.createElement("style"); s.id = "hsp-css"; s.textContent = PCSS; document.head.appendChild(s); }
+  function pcss() { if (document.getElementById("hsp-css")) return; var s = document.createElement("style"); s.id = "hsp-css"; s.textContent = PCSS + ".hsp-up{display:block;border:2px dashed var(--accent,var(--a,#0B7A55));border-radius:12px;padding:12px;text-align:center;font-weight:700;font-size:14px;cursor:pointer;color:var(--accent-d,var(--ad,#085C41));background:#fff}.hsp-up:focus-within{outline:3px solid var(--accent,var(--a,#0B7A55))}"; document.head.appendChild(s); }
   var BANKS = { "GTBank": "737", "Access Bank": "901", "UBA": "919", "Zenith Bank": "966", "First Bank": "894" };
 
   HS.pay = function (o) {
@@ -142,18 +142,20 @@
       function key(e) { if (e.key === "Escape" && !st.busy) close(); }
       document.addEventListener("keydown", key);
       function err(m) { var e = $("#hspErr"); if (e) { e.textContent = m; e.hidden = false; } }
-      function succeed(method) { st.busy = false; st.done = { ref: ref, method: method, amount: o.amount, at: Date.now() }; draw(); }
+      function succeed(method) { st.busy = false; st.done = { ref: ref, method: method, amount: o.amount, at: Date.now(), receipt: (o.receipt && method !== "card") ? st.rc : undefined }; draw(); }
       function busy(btn, msg, ms, then) { st.busy = true; btn.disabled = true; btn.textContent = msg; setTimeout(then, ms); }
       function draw() {
         $("#hspTabs").innerHTML = st.done ? "" : '<div class="hsp-tabs" role="tablist">' + [["card", "Card"], ["bank", "Bank transfer"], ["ussd", "USSD"]].map(function (t) { return '<button role="tab" aria-selected="' + (st.m === t[0]) + '" class="' + (st.m === t[0] ? "on" : "") + '" data-m="' + t[0] + '">' + t[1] + '</button>'; }).join("") + '</div>';
         var h = "";
-        if (st.done) h = '<div class="hsp-ok" role="status"><i>✓</i><b style="font-size:20px">Payment successful</b><div class="hsp-hint" style="margin-top:6px">Reference ' + st.done.ref + ' · ' + ({ card: "Card", bank: "Bank transfer", ussd: "USSD" }[st.done.method] || st.done.method) + '</div></div><button class="hsp-go" data-cont>Continue</button>';
+        var rcBlock = function () { return o.receipt ? '<div class="hsp-f"><label>Payment receipt (required)</label><label class="hsp-up"><input type="file" accept="image/*" id="hsp-rc" hidden><span>' + (st.rc ? "✔ " + HS.esc(st.rcn || "Receipt attached") + " (tap to change)" : "Tap to upload your receipt or screenshot") + '</span></label></div><div class="hsp-err" id="hspErr" role="alert" hidden></div>' : ""; };
+        var gate = (o.receipt && !st.rc) ? " disabled" : "";
+        if (st.done) h = '<div class="hsp-ok" role="status"><i>✓</i><b style="font-size:20px">' + (st.done.receipt ? "Receipt submitted" : "Payment successful") + '</b><div class="hsp-hint" style="margin-top:6px">Reference ' + st.done.ref + ' · ' + ({ card: "Card", bank: "Bank transfer", ussd: "USSD" }[st.done.method] || st.done.method) + '</div>' + (st.done.receipt ? '<div class="hsp-hint">Hosirx will check your receipt and confirm your payment.</div>' : '') + '</div><button class="hsp-go" data-cont>Continue</button>';
         else if (st.m === "card") h = '<div class="hsp-f"><label for="hc-n">Card number</label><input id="hc-n" inputmode="numeric" autocomplete="off" maxlength="23" placeholder="0000 0000 0000 0000"></div>' +
           '<div class="hsp-r"><div class="hsp-f"><label for="hc-e">Expiry</label><input id="hc-e" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="MM/YY"></div><div class="hsp-f"><label for="hc-c">CVV</label><input id="hc-c" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="123"></div></div>' +
           '<div class="hsp-hint">Test card: 4084 0840 8408 4081 · any future date · CVV 408</div><div class="hsp-err" id="hspErr" role="alert" hidden></div><button class="hsp-go" data-card>Pay ' + HS.naira(o.amount) + '</button>';
-        else if (st.m === "bank") h = '<div class="hsp-box">Transfer exactly ' + HS.naira(o.amount) + ' to<b>' + st.acct + '</b>Wema Bank · Hosirx Pay (demo account)<br>This account expires in 30 minutes.</div><button class="hsp-go" data-bank>I have sent the money</button>';
+        else if (st.m === "bank") h = '<div class="hsp-box">Transfer exactly ' + HS.naira(o.amount) + ' to<b>' + st.acct + '</b>Wema Bank · Hosirx Pay (demo account)<br>This account expires in 30 minutes.</div>' + rcBlock() + '<button class="hsp-go" data-bank' + gate + '>I have sent the money</button>';
         else h = '<div class="hsp-f"><label for="hu-b">Your bank</label><select id="hu-b">' + Object.keys(BANKS).map(function (b) { return '<option' + (b === st.bank ? " selected" : "") + '>' + b + '</option>'; }).join("") + '</select></div>' +
-          '<div class="hsp-box">Dial this code on your phone<b id="hspUssd">*' + BANKS[st.bank] + '*000*' + Math.round(o.amount) + '#</b>Then confirm with your PIN.</div><button class="hsp-go" data-ussd>I have paid</button>';
+          '<div class="hsp-box">Dial this code on your phone<b id="hspUssd">*' + BANKS[st.bank] + '*000*' + Math.round(o.amount) + '#</b>Then confirm with your PIN.</div>' + rcBlock() + '<button class="hsp-go" data-ussd' + gate + '>I have paid</button>';
         $("#hspBody").innerHTML = h;
       }
       bg.addEventListener("click", function (e) {
@@ -162,6 +164,7 @@
         if (b.hasAttribute("data-x") && !st.busy) return close();
         if (b.hasAttribute("data-cont")) return close();
         if (b.dataset.m && !st.busy) { st.m = b.dataset.m; return draw(); }
+        if ((b.hasAttribute("data-bank") || b.hasAttribute("data-ussd")) && o.receipt && !st.rc) return err("Upload your payment receipt first.");
         if (b.hasAttribute("data-bank")) return busy(b, "Confirming transfer…", 1800, function () { succeed("bank"); });
         if (b.hasAttribute("data-ussd")) return busy(b, "Confirming payment…", 1500, function () { succeed("ussd"); });
         if (b.hasAttribute("data-card")) {
@@ -180,7 +183,15 @@
         else if (t.id === "hc-c") t.value = t.value.replace(/\D/g, "").slice(0, 4);
         var er = $("#hspErr"); if (er) er.hidden = true;
       });
-      bg.addEventListener("change", function (e) { if (e.target.id === "hu-b") { st.bank = e.target.value; $("#hspUssd").textContent = "*" + BANKS[st.bank] + "*000*" + Math.round(o.amount) + "#"; } });
+      bg.addEventListener("change", function (e) {
+        if (e.target.id === "hsp-rc") {
+          var f = e.target.files[0]; if (!f) return;
+          if (!/^image\//.test(f.type)) return err("Upload a photo or screenshot of the receipt.");
+          var rd = new FileReader(), im = new Image();
+          rd.onload = function () { im.onload = function () { var sc = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); st.rc = c.toDataURL("image/jpeg", 0.72); st.rcn = f.name; draw(); }; im.onerror = function () { err("Could not read that image."); }; im.src = rd.result; };
+          rd.readAsDataURL(f); return;
+        }
+        if (e.target.id === "hu-b") { st.bank = e.target.value; $("#hspUssd").textContent = "*" + BANKS[st.bank] + "*000*" + Math.round(o.amount) + "#"; } });
       draw();
       var f = $("#hc-n"); if (f) f.focus();
     });

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hosirx Team – Staff sign-in</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#0B7A55;--gd:#085C41;--gl:#E3F4EC;--b:#1565C0;--bl:#E4EEFB;--red:#D32F2F;--ink:#10231C;--mute:#5D6F68;--line:#DCE6E1;--bg:#F3F7F5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+header{background:#14201B;color:#fff;padding:14px 16px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:760px;margin:0 auto}
+.brand{font-weight:800;font-size:19px}.brand span{color:#4ADE9B}
+.so{background:rgba(255,255,255,.14);color:#fff;padding:7px 14px;border-radius:99px;font-size:13px;font-weight:700}
+main{max-width:760px;margin:0 auto;padding:16px}
+h2{font-size:21px;font-weight:800;margin-bottom:4px}.sub{color:var(--mute);font-size:14px;margin-bottom:14px}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.t{font-weight:700}.s{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--gl);color:var(--gd)}
+.tag.n{background:#FFF1DC;color:#9A5B00}.tag.red{background:#FDE8E8;color:var(--red)}.tag.h{background:var(--bl);color:var(--b)}
+label.fl{display:block;font-weight:700;font-size:14px;margin:12px 0 5px}
+input,select{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+.pw{position:relative}.pw input{padding-right:54px}.pw button{position:absolute;right:4px;top:3px;width:46px;height:46px;display:grid;place-items:center;color:var(--mute);border-radius:10px}
+.btn{background:var(--g);color:#fff;font-weight:700;padding:13px 16px;border-radius:12px;width:100%;margin-top:14px}
+.btn.out{background:#fff;color:var(--g);border:1.5px solid var(--g)}.btn.red{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+.btn.sm{width:auto;margin:0;padding:8px 14px;font-size:14px}.btn:disabled{opacity:.5}
+.link{color:var(--g);font-weight:700;font-size:14px;text-decoration:underline;margin-top:12px;display:inline-block}
+.err{color:var(--red);font-size:14px;margin-top:10px}.ok{color:var(--gd);font-size:14px;margin-top:10px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.chip{padding:8px 16px;border-radius:99px;background:#fff;border:1.5px solid var(--line);font-weight:700;font-size:14px}.chip.on{background:var(--g);border-color:var(--g);color:#fff}
+.banner{background:#FFF8EC;border:1.5px solid #F0D9A8;border-radius:14px;padding:12px;margin-bottom:12px;font-size:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw{width:50px;height:28px;border-radius:99px;background:#C7D3CE;position:relative;flex:none}.sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--g)}.sw[aria-checked=true] i{left:25px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#14201B;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;display:none;max-width:90%}.toast.on{display:block}
+.center{max-width:400px;margin:6vh auto 0}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand">Hosirx <span>Team</span></div><div id="hr"></div></div></header>
+<main id="app"><div class="s" style="text-align:center;padding:40px">Loading…</div></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="hs-restock.js"></script>
+<script src="web-room.js"></script>
+<script>
+(function(){
+"use strict";
+var CFG=RS.cfg(),BASE=CFG.url.replace(/\/$/,""),KEY=CFG.key;
+var $=function(s){return document.querySelector(s)};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function toast(m){var t=$("#toast");t.textContent=m;t.className="toast on";clearTimeout(toast.t);toast.t=setTimeout(function(){t.className="toast"},3200)}
+var ROLE={hospital_admin:"Hospital admin",doctor:"Doctor",nurse:"Nurse",hospital_pharmacist:"Hospital pharmacist",pharmacy_admin:"Pharmacy admin",duty_pharmacist:"Duty pharmacist"};
+var STAFF_OPTS={hospital:[["doctor","Doctor or specialist"],["nurse","Nurse"],["hospital_pharmacist","Hospital pharmacist"]],pharmacy:[["duty_pharmacist","Duty pharmacist"]]};
+var STATES=["Lagos","FCT Abuja","Rivers","Oyo","Kano","Enugu","Edo","Kaduna","Ogun","Delta","Anambra","Other"];
+var EYE='<svg class="e1" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="e2" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10.7 10.7 0 0 0 5.4-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+
+/* ---------- session and API ---------- */
+var SK="hs_staff_sess",SES=null,MEM=[],CUR=0,TEAM=[],APPTS=[],AF="up",APPTERR="",TAB="team",MODE="in";
+function hdr(token){var h={apikey:KEY,"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;else if(KEY.indexOf("sb_")!==0)h.Authorization="Bearer "+KEY;return h}
+function parse(r){return r.text().then(function(t){var j=null;try{j=t?JSON.parse(t):null}catch(e){}if(!r.ok)throw new Error((j&&(j.error_description||j.msg||j.message||j.error))||"Request failed ("+r.status+")");return j})}
+function setSes(j){SES={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:(j.user&&j.user.id)||(SES&&SES.uid)||"",email:(j.user&&j.user.email)||(SES&&SES.email)||""};try{localStorage.setItem(SK,JSON.stringify(SES))}catch(e){}return SES}
+function clearSes(){SES=null;try{localStorage.removeItem(SK)}catch(e){}}
+function auth(path,body,token){return fetch(BASE+"/auth/v1"+path,{method:body?"POST":"GET",headers:hdr(token),body:body?JSON.stringify(body):undefined}).then(parse)}
+function fresh(){if(!SES||Date.now()<SES.exp-60000)return Promise.resolve();return auth("/token?grant_type=refresh_token",{refresh_token:SES.rt}).then(setSes).catch(clearSes)}
+function api(path,o){o=o||{};return fresh().then(function(){o.headers=Object.assign(hdr(SES&&SES.at),o.headers||{});return fetch(BASE+"/rest/v1/"+path,o)}).then(parse)}
+function fn(name,body){return fresh().then(function(){return fetch(BASE+"/functions/v1/"+name,{method:"POST",headers:hdr(SES&&SES.at),body:JSON.stringify(body)})}).then(parse)}
+
+/* ---------- views ---------- */
+function pwField(id,label,auto){return '<label class="fl" for="'+id+'">'+label+'</label><div class="pw"><input id="'+id+'" type="password" autocomplete="'+auto+'" placeholder="At least 8 characters"><button type="button" data-eye="'+id+'" aria-label="Show password" aria-pressed="false">'+EYE+'</button></div>'}
+function bindEyes(){document.querySelectorAll("[data-eye]").forEach(function(b){b.onclick=function(){var i=$("#"+b.dataset.eye),s=i.type==="password";i.type=s?"text":"password";b.setAttribute("aria-pressed",s);b.setAttribute("aria-label",s?"Hide password":"Show password");b.querySelector(".e1").style.display=s?"none":"";b.querySelector(".e2").style.display=s?"":"none"}})}
+function msg(id,t,good){var e=$("#"+id);if(e){e.className=good?"ok":"err";e.textContent=t}}
+function header(){$("#hr").innerHTML=SES?'<button class="so" id="so">Sign out</button>':"";if($("#so"))$("#so").onclick=function(){clearSes();MEM=[];viewSignin()}}
+
+function viewSignin(){
+  header();var up=MODE==="up";
+  $("#app").innerHTML='<div class="center"><h2>'+(up?"Create your account":"Sign in")+'</h2><p class="sub">'+(up?"For hospital and pharmacy owners. Staff: use the invite link in your email.":"Hospital and pharmacy owners and staff.")+'</p><form id="f" novalidate>'+
+   '<label class="fl" for="em">Email</label><input id="em" type="email" inputmode="email" autocomplete="username" placeholder="you@example.com">'+pwField("pw","Password",up?"new-password":"current-password")+
+   '<button class="btn" id="go" type="submit">'+(up?"Create account":"Sign in")+'</button><p id="m" role="alert"></p></form>'+
+   '<a class="link" href="#" id="sw">'+(up?"I already have an account":"Create an owner account")+'</a>'+(up?"":'<br><a class="link" href="#" id="fg">Forgot password?</a>')+'</div>';
+  bindEyes();
+  $("#sw").onclick=function(e){e.preventDefault();MODE=up?"in":"up";viewSignin()};
+  if($("#fg"))$("#fg").onclick=function(e){e.preventDefault();var em=$("#em").value.trim();if(!em){msg("m","Enter your email first.");return}
+    auth("/recover",{email:em}).then(function(){msg("m","If that email has an account, a reset link is on its way.",true)}).catch(function(x){msg("m",x.message)})};
+  $("#f").onsubmit=function(e){
+    e.preventDefault();msg("m","");var em=$("#em").value.trim(),pw=$("#pw").value;
+    if(!em||!pw){msg("m","Enter your email and password.");return}
+    if(up&&pw.length<8){msg("m","Use at least 8 characters for your password.");return}
+    var b=$("#go");b.disabled=true;b.textContent=up?"Creating…":"Signing in…";
+    var p=up?auth("/signup",{email:em,password:pw}):auth("/token?grant_type=password",{email:em,password:pw});
+    p.then(function(j){
+      if(!j||!j.access_token){b.disabled=false;b.textContent="Create account";msg("m","Check your email to confirm your account, then sign in.",true);return}
+      setSes(j);load();
+    }).catch(function(x){b.disabled=false;b.textContent=up?"Create account":"Sign in";msg("m",/invalid login|credentials/i.test(x.message)?"Wrong email or password.":x.message)});
+  };
+}
+
+function viewSetPassword(){
+  header();
+  $("#app").innerHTML='<div class="center"><h2>Set your password</h2><p class="sub">Welcome to Hosirx. Choose a password only you know.</p><form id="f" novalidate>'+pwField("p1","New password","new-password")+pwField("p2","Repeat password","new-password")+
+   '<button class="btn" id="go" type="submit">Save password and continue</button><p id="m" role="alert"></p></form></div>';
+  bindEyes();
+  $("#f").onsubmit=function(e){
+    e.preventDefault();msg("m","");var a=$("#p1").value,b=$("#p2").value;
+    if(a.length<8){msg("m","Use at least 8 characters.");return}
+    if(a!==b){msg("m","The two passwords do not match.");return}
+    $("#go").disabled=true;
+    fetch(BASE+"/auth/v1/user",{method:"PUT",headers:hdr(SES.at),body:JSON.stringify({password:a})}).then(parse).then(function(){toast("Password saved");load()}).catch(function(x){$("#go").disabled=false;msg("m",x.message)});
+  };
+}
+
+function viewCreateOrg(){
+  header();
+  $("#app").innerHTML='<h2>Set up your organisation</h2><p class="sub">You will be the admin. After Hosirx verifies you, patients can find you.</p><div class="card"><form id="f" novalidate>'+
+   '<label class="fl" for="ty">I run a</label><select id="ty"><option value="hospital">Hospital or clinic</option><option value="pharmacy">Pharmacy</option></select>'+
+   '<label class="fl" for="nm">Name</label><input id="nm" placeholder="e.g. Lagoon General Hospital">'+
+   '<label class="fl" for="ad">Street address</label><input id="ad">'+
+   '<div class="row2"><div><label class="fl" for="ct">City</label><input id="ct"></div><div><label class="fl" for="st">State</label><select id="st">'+STATES.map(function(s){return "<option>"+s+"</option>"}).join("")+'</select></div></div>'+
+   '<div class="row2"><div><label class="fl" for="ph">Phone</label><input id="ph" type="tel" inputmode="tel"></div><div><label class="fl" for="oe">Business email</label><input id="oe" type="email" inputmode="email"></div></div>'+
+   '<button class="btn" id="go" type="submit">Create organisation</button><p id="m" role="alert"></p></form></div>';
+  $("#f").onsubmit=function(e){
+    e.preventDefault();msg("m","");
+    if($("#nm").value.trim().length<2){msg("m","Enter the organisation name.");return}
+    $("#go").disabled=true;$("#go").textContent="Creating…";
+    api("rpc/create_organization",{method:"POST",body:JSON.stringify({p_name:$("#nm").value.trim(),p_type:$("#ty").value,p_address:$("#ad").value.trim()||null,p_city:$("#ct").value.trim()||null,p_state:$("#st").value,p_phone:$("#ph").value.trim()||null,p_email:$("#oe").value.trim()||null})})
+     .then(function(){toast("Organisation created");load()}).catch(function(x){$("#go").disabled=false;$("#go").textContent="Create organisation";msg("m",x.message)});
+  };
+}
+
+function viewDash(){
+  header();
+  var m=MEM[CUR],org=m.organizations,admin=/_admin$/.test(m.role);
+  if(m.status==="suspended"||!org){$("#app").innerHTML='<div class="card"><h2>Access paused</h2><p class="sub">Your access to this organisation is suspended. Contact your admin.</p></div>';return}
+  var h='<div class="r" style="margin-bottom:10px"><div><h2 style="margin:0">'+esc(org.name)+'</h2><div class="s">'+esc(ROLE[m.role]||m.role)+' · '+esc([org.city,org.state].filter(Boolean).join(", "))+'</div></div><span class="tag '+(org.type==="hospital"?"h":"")+'">'+(org.type==="hospital"?"Hospital":"Pharmacy")+'</span></div>';
+  if(MEM.length>1)h+='<select id="osel" style="margin-bottom:10px" aria-label="Organisation">'+MEM.map(function(x,i){return '<option value="'+i+'"'+(i===CUR?" selected":"")+'>'+esc(x.organizations?x.organizations.name:"Organisation")+'</option>'}).join("")+'</select>';
+  if(!org.is_verified)h+='<div class="banner"><b>Awaiting verification.</b> Hosirx will check your licences. You can add your team now. Patients will see you once you are verified.</div>';
+  h+='<div class="tabs"><button class="chip'+(TAB==="team"?" on":"")+'" data-tab="team">Team</button><button class="chip'+(TAB==="appt"?" on":"")+'" data-tab="appt">'+(admin?"Appointments":"My appointments")+'</button><button class="chip'+(TAB==="me"?" on":"")+'" data-tab="me">My duty</button></div>';
+  h+=TAB==="team"?teamHTML(org,admin,m):TAB==="appt"?apptHTML(org,admin,m):meHTML(org,m);
+  $("#app").innerHTML=h;
+  if($("#osel"))$("#osel").onchange=function(){CUR=+this.value;loadTeam()};
+  document.querySelectorAll("[data-tab]").forEach(function(b){b.onclick=function(){TAB=b.dataset.tab;viewDash()}});
+  bindDash(org,admin,m);
+  if(TAB==="appt")bindAppt(org,admin,m);
+}
+function teamHTML(org,admin,m){
+  var h="";
+  if(admin){
+    h+='<div class="card"><div class="r"><div class="t">Add a team member</div><button class="btn out sm" id="addt">Invite</button></div><div id="invf" hidden><form id="f" novalidate>'+
+     '<label class="fl" for="fn">Full name</label><input id="fn" placeholder="e.g. Dr. Ada Okafor">'+
+     '<label class="fl" for="ie">Email</label><input id="ie" type="email" inputmode="email" placeholder="They get an invite link to set their own password">'+
+     '<label class="fl" for="ro">Role</label><select id="ro">'+STAFF_OPTS[org.type].map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>'}).join("")+'</select>'+
+     '<div class="row2"><div><label class="fl" for="sp">Specialty (optional)</label><input id="sp" placeholder="e.g. Paediatrics"></div><div><label class="fl" for="ln">Licence number</label><input id="ln" placeholder="MDCN or PCN no."></div></div>'+
+     '<label class="fl" for="fe">Consultation fee in naira (optional)</label><input id="fe" inputmode="numeric" placeholder="e.g. 8000">'+
+     '<button class="btn" id="go" type="submit">Send invite</button><p id="m" role="alert"></p></form></div></div>';
+  }
+  h+=TEAM.length?TEAM.map(function(t){
+    var me=t.user_id===SES.uid;
+    return '<div class="card"><div class="r"><div><div class="t">'+esc(t.full_name||t.invited_email||"Team member")+(me?' <span class="s">(you)</span>':"")+'</div><div class="s">'+esc(ROLE[t.role]||t.role)+(t.specialty?" · "+esc(t.specialty):"")+(t.license_number?" · "+esc(t.license_number):"")+'</div>'+
+     (t.consultation_fee!=null?'<div class="s">Fee ₦'+Math.round(t.consultation_fee).toLocaleString("en-NG")+'</div>':"")+'</div>'+
+     '<div style="text-align:right"><span class="tag '+(t.status==="active"?"":"red")+'">'+(t.status==="active"?"Active":"Suspended")+'</span>'+(t.is_on_duty&&t.status==="active"?'<div class="s" style="margin-top:4px">On duty</div>':"")+'</div></div>'+
+     (admin&&!me&&!/_admin$/.test(t.role)?'<div class="btns"><button class="btn out sm" data-fee="'+t.id+'">Edit fee</button><button class="btn '+(t.status==="active"?"red":"out")+' sm" data-sus="'+t.id+'" data-to="'+(t.status==="active"?"suspended":"active")+'">'+(t.status==="active"?"Suspend":"Reactivate")+'</button></div>':"")+'</div>'
+  }).join(""):'<div class="s" style="text-align:center;padding:20px">No team members yet.</div>';
+  return h;
+}
+function meHTML(org,m){
+  return '<div class="card"><div class="r"><div><div class="t">'+esc(m.full_name||SES.email)+'</div><div class="s">'+esc(ROLE[m.role]||m.role)+(m.specialty?" · "+esc(m.specialty):"")+'</div></div></div></div>'+
+   '<div class="card"><div class="r"><div><div class="t">I am on duty</div><div class="s">Patients can only book or message you while this is on.</div></div><button class="sw" role="switch" id="duty" aria-checked="'+(m.is_on_duty?"true":"false")+'" aria-label="On duty"><i></i></button></div></div>';
+}
+function bindDash(org,admin,m){
+  if($("#addt"))$("#addt").onclick=function(){var f=$("#invf");f.hidden=!f.hidden};
+  if($("#f"))$("#f").onsubmit=function(e){
+    e.preventDefault();msg("m","");var b=$("#go");
+    if($("#fn").value.trim().length<2){msg("m","Enter their full name.");return}
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test($("#ie").value.trim())){msg("m","Enter a valid email address.");return}
+    b.disabled=true;b.textContent="Sending…";
+    fn("create-org-staff",{organization_id:org.id,full_name:$("#fn").value.trim(),email:$("#ie").value.trim(),role:$("#ro").value,specialty:$("#sp").value.trim(),license_number:$("#ln").value.trim(),consultation_fee:$("#fe").value.trim()})
+     .then(function(r){toast(r.invited?"Invite sent":"Added. They already have an account and can sign in.");loadTeam()}).catch(function(x){b.disabled=false;b.textContent="Send invite";msg("m",x.message)});
+  };
+  document.querySelectorAll("[data-sus]").forEach(function(b){b.onclick=function(){
+    var to=b.dataset.to;if(to==="suspended"&&!confirm("Suspend this person? They will lose access."))return;
+    api("organization_members?id=eq."+b.dataset.sus,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:to})}).then(function(){toast(to==="suspended"?"Suspended":"Reactivated");loadTeam()}).catch(function(x){toast(x.message)})}});
+  document.querySelectorAll("[data-fee]").forEach(function(b){b.onclick=function(){
+    var v=prompt("Consultation fee in naira (leave empty for none):","");if(v===null)return;
+    v=v.replace(/[,\s₦]/g,"");var n=v===""?null:Number(v);if(n!==null&&!(n>=0)){toast("Enter a valid amount");return}
+    api("organization_members?id=eq."+b.dataset.fee,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({consultation_fee:n})}).then(function(){toast("Fee saved");loadTeam()}).catch(function(x){toast(x.message)})}});
+  if($("#duty"))$("#duty").onclick=function(){
+    var on=this.getAttribute("aria-checked")!=="true";
+    api("rpc/set_my_duty",{method:"POST",body:JSON.stringify({p_org:org.id,p_on:on})}).then(function(){m.is_on_duty=on;toast(on?"You are on duty":"You are off duty");viewDash()}).catch(function(x){toast(x.message)});
+  };
+}
+
+/* ---------- appointments ---------- */
+var SVC={doctor_consult:"Doctor consultation",specialist_consult:"Specialist consultation",nurse_care:"Nurse care",pharmacist_consult:"Pharmacist consultation"};
+var ROLES_FOR={doctor_consult:["doctor"],specialist_consult:["doctor"],nurse_care:["nurse"],pharmacist_consult:["hospital_pharmacist","duty_pharmacist"]};
+var SVC_OPTS={hospital:["doctor_consult","specialist_consult","nurse_care","pharmacist_consult"],pharmacy:["pharmacist_consult"]};
+function when(t){var d=new Date(t);return d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+" · "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}
+function mname(id){var t=TEAM.filter(function(x){return x.id===id})[0];return t?(t.full_name||t.invited_email||"Team member")+(t.specialty?" ("+t.specialty+")":""):"Unassigned"}
+function pool(svc){return TEAM.filter(function(t){return t.status==="active"&&(ROLES_FOR[svc]||[]).indexOf(t.role)>-1})}
+function poolOpts(svc,cur){var p=pool(svc);return p.length?p.map(function(t){return '<option value="'+t.id+'"'+(t.id===cur?" selected":"")+'>'+esc(mname(t.id))+'</option>'}).join(""):'<option value="">No matching staff yet</option>'}
+function loadAppts(org,cb){api("appointments?select=*&organization_id=eq."+org+"&order=scheduled_at.asc&limit=300").then(function(r){APPTS=r||[];APPTERR="";cb()}).catch(function(x){APPTS=[];APPTERR=x.message;cb()})}
+function apptHTML(org,admin,m){
+  var h="";
+  if(APPTERR)h+='<div class="banner">Could not load appointments: '+esc(APPTERR)+'<br>If this is a new setup, run migration 003 in Supabase.</div>';
+  if(admin){
+    var svcs=SVC_OPTS[org.type];
+    h+='<div class="card"><div class="r"><div class="t">Assign an appointment</div><button class="btn out sm" id="adda">New</button></div><div id="apf" hidden><form id="af" novalidate>'+
+     '<label class="fl" for="pn">Patient name</label><input id="pn" placeholder="Full name">'+
+     '<div class="row2"><div><label class="fl" for="pp">Patient phone</label><input id="pp" type="tel" inputmode="tel"></div>'+(org.type==="hospital"?'<div><label class="fl" for="pc">Hospital card no.</label><input id="pc" placeholder="MRN / folder no."></div>':'<div></div>')+'</div>'+
+     '<div class="row2"><div><label class="fl" for="sv">Service</label><select id="sv">'+svcs.map(function(s){return '<option value="'+s+'">'+SVC[s]+'</option>'}).join("")+'</select></div>'+
+     '<div><label class="fl" for="md">How</label><select id="md"><option value="physical">Physical visit</option><option value="video">Video call</option></select></div></div>'+
+     '<label class="fl" for="as">Assign to</label><select id="as">'+poolOpts(svcs[0])+'</select>'+
+     '<label class="fl" for="dt">Date and time</label><input id="dt" type="datetime-local">'+
+     '<label class="fl" for="nt">Notes for the team (optional)</label><input id="nt">'+
+     '<button class="btn" id="agoa" type="submit">Assign appointment</button><p id="am" role="alert"></p></form></div></div>';
+  }
+  h+='<div class="tabs"><button class="chip'+(AF==="up"?" on":"")+'" data-af="up">Upcoming</button><button class="chip'+(AF==="done"?" on":"")+'" data-af="done">Done</button><button class="chip'+(AF==="all"?" on":"")+'" data-af="all">All</button></div>';
+  var act=function(a){return a.status==="scheduled"||a.status==="in_progress"};
+  var l=APPTS.filter(function(a){return AF==="all"||(AF==="up"?act(a):!act(a))});
+  if(AF==="done")l=l.slice().reverse();
+  h+=l.length?l.map(function(a){
+    var mine=a.assigned_member_id===m.id,live=a.mode==="video"&&act(a)&&(mine||admin);
+    var tag=a.status==="completed"?"":a.status==="cancelled"||a.status==="no_show"?"red":a.status==="in_progress"?"h":"n";
+    return '<div class="card"><div class="r"><div><div class="t">'+esc(a.patient_name)+'</div><div class="s">'+when(a.scheduled_at)+'</div></div><span class="tag '+tag+'">'+({scheduled:"Scheduled",in_progress:"In progress",completed:"Completed",cancelled:"Cancelled",no_show:"No-show"}[a.status]||a.status)+'</span></div>'+
+     '<div class="s" style="margin-top:6px">'+esc(SVC[a.service_type]||a.service_type)+' · <b>'+(a.mode==="video"?"Video call":"Physical visit")+'</b> · '+esc(mname(a.assigned_member_id))+'</div>'+
+     '<div class="s">'+[a.patient_phone,a.hospital_card_number?"Card "+a.hospital_card_number:""].filter(Boolean).map(esc).join(" · ")+'</div>'+
+     (a.patient_notes?'<div class="s">Note: '+esc(a.patient_notes)+'</div>':"")+(a.clinical_notes?'<div class="s">Clinical notes: '+esc(a.clinical_notes)+'</div>':"")+
+     '<div class="btns">'+(live?'<button class="btn sm" data-vc="'+a.id+'">Join video call</button>':"")+
+     (mine&&a.status==="scheduled"?'<button class="btn out sm" data-st="'+a.id+':in_progress">Start</button><button class="btn red sm" data-st="'+a.id+':no_show">No-show</button>':"")+
+     (mine&&a.status==="in_progress"?'<button class="btn sm" data-st="'+a.id+':completed">Complete</button>':"")+
+     (admin&&act(a)?'<select data-re="'+a.id+'" aria-label="Reassign" style="width:auto;padding:8px">'+poolOpts(a.service_type,a.assigned_member_id)+'</select><button class="btn red sm" data-st="'+a.id+':cancelled">Cancel</button>':"")+'</div></div>'
+  }).join(""):'<div class="s" style="text-align:center;padding:20px">'+(admin?"No appointments here. Tap New to assign one.":"No appointments assigned to you here.")+'</div>';
+  return h;
+}
+function bindAppt(org,admin,m){
+  document.querySelectorAll("[data-af]").forEach(function(b){b.onclick=function(){AF=b.dataset.af;viewDash()}});
+  if($("#adda"))$("#adda").onclick=function(){var f=$("#apf");f.hidden=!f.hidden};
+  if($("#sv"))$("#sv").onchange=function(){$("#as").innerHTML=poolOpts(this.value)};
+  if($("#af"))$("#af").onsubmit=function(e){
+    e.preventDefault();msg("am","");
+    var pn=$("#pn").value.trim(),as=$("#as").value,dt=$("#dt").value;
+    if(pn.length<2){msg("am","Enter the patient's name.");return}
+    if(!as){msg("am","Choose who it is assigned to. Add that kind of staff in the Team tab first.");return}
+    if(!dt||isNaN(new Date(dt).getTime())){msg("am","Choose the date and time.");return}
+    var b=$("#agoa");b.disabled=true;b.textContent="Assigning…";
+    api("appointments",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({organization_id:org.id,patient_name:pn,patient_phone:$("#pp").value.trim()||null,hospital_card_number:$("#pc")?$("#pc").value.trim()||null:null,service_type:$("#sv").value,mode:$("#md").value,assigned_member_id:as,scheduled_at:new Date(dt).toISOString(),patient_notes:$("#nt").value.trim()||null})})
+     .then(function(){toast("Appointment assigned");loadAppts(org.id,viewDash)}).catch(function(x){b.disabled=false;b.textContent="Assign appointment";msg("am",x.message)});
+  };
+  function patch(id,body,ok){api("appointments?id=eq."+id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify(body)}).then(function(){toast(ok);loadAppts(org.id,viewDash)}).catch(function(x){toast(x.message)})}
+  document.querySelectorAll("[data-st]").forEach(function(b){b.onclick=function(){
+    var p=b.dataset.st.split(":"),id=p[0],to=p[1];
+    if(to==="cancelled"){if(!confirm("Cancel this appointment?"))return;return patch(id,{status:to},"Appointment cancelled")}
+    if(to==="completed"){var n=prompt("Clinical notes (optional):","");if(n===null)return;return patch(id,{status:to,clinical_notes:n.trim()||null},"Marked completed")}
+    patch(id,{status:to},to==="in_progress"?"Started":"Marked no-show")}});
+  document.querySelectorAll("[data-re]").forEach(function(s){s.onchange=function(){if(!s.value)return;patch(s.dataset.re,{assigned_member_id:s.value},"Reassigned")}});
+  document.querySelectorAll("[data-vc]").forEach(function(b){b.onclick=function(){var a=APPTS.filter(function(x){return x.id===b.dataset.vc})[0];if(a&&window.HS_ROOM)HS_ROOM.open({id:a.video_room_id,role:"host",mode:"Video",name:a.patient_name})}});
+}
+
+/* ---------- loading ---------- */
+function loadTeam(){
+  var m=MEM[CUR];if(!m||!m.organizations){viewDash();return}
+  api("organization_members?select=*&organization_id=eq."+m.organization_id+"&order=created_at.asc").then(function(r){TEAM=r||[];var me=TEAM.filter(function(t){return t.user_id===SES.uid})[0];if(me){m.is_on_duty=me.is_on_duty;m.full_name=me.full_name;m.specialty=me.specialty}loadAppts(m.organization_id,viewDash)}).catch(function(x){toast(x.message);TEAM=[];viewDash()});
+}
+function load(){
+  if(!SES){viewSignin();return}
+  var withUid=SES.uid?Promise.resolve():auth("/user",null,SES.at).then(function(u){SES.uid=u.id;SES.email=u.email;setSes({access_token:SES.at,refresh_token:SES.rt,expires_in:(SES.exp-Date.now())/1000,user:u})});
+  withUid.then(function(){return api("organization_members?select=*,organizations(*)&user_id=eq."+SES.uid+"&order=created_at.asc")}).then(function(r){
+    MEM=r||[];CUR=0;
+    if(!MEM.length){viewCreateOrg();return}
+    loadTeam();
+  }).catch(function(x){if(/jwt|expired|invalid/i.test(x.message)){clearSes();viewSignin();toast("Please sign in again")}else{$("#app").innerHTML='<div class="card"><div class="err">'+esc(x.message)+'</div><button class="btn" id="rt">Try again</button></div>';$("#rt").onclick=load}});
+}
+
+/* ---------- start ---------- */
+(function init(){
+  var hs=location.hash.replace(/^#/,""),q={};hs.split("&").forEach(function(p){var a=p.split("=");if(a[0])q[a[0]]=decodeURIComponent(a[1]||"")});
+  if(q.access_token&&/invite|recovery|signup|magiclink/.test(q.type||"")){
+    history.replaceState(null,"",location.pathname+location.search);
+    SES={at:q.access_token,rt:q.refresh_token||"",exp:Date.now()+(+q.expires_in||3600)*1000,uid:"",email:""};
+    auth("/user",null,SES.at).then(function(u){SES.uid=u.id;SES.email=u.email;setSes({access_token:SES.at,refresh_token:SES.rt,expires_in:+q.expires_in||3600,user:u});viewSetPassword()}).catch(function(){clearSes();viewSignin();toast("That link has expired. Ask your admin to invite you again.")});
+    return;
+  }
+  try{SES=JSON.parse(localStorage.getItem(SK))}catch(e){SES=null}
+  if(SES&&SES.rt)fresh().then(load);else{SES=null;viewSignin()}
+})();
+})();
+</script>
+</body>
+</html>

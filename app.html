@@ -48,7 +48,7 @@ h1{font-size:28px;letter-spacing:-.5px}h2{font-size:19px;font-weight:800;margin:
 .search input{flex:1;border:0;padding:13px 0;outline:0;background:none;color:var(--ink);min-width:0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .prod{background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:6px}
-.prod .ph{height:84px;border-radius:12px;background:var(--accent-l);color:var(--accent);display:grid;place-items:center;margin-bottom:4px}.prod .ph svg{width:40px;height:40px}
+.prod .ph img{width:100%;height:100%;object-fit:cover}.prod .ph{overflow:hidden;height:84px;border-radius:12px;background:var(--accent-l);color:var(--accent);display:grid;place-items:center;margin-bottom:4px}.prod .ph svg{width:40px;height:40px}
 .price{font-weight:800;font-size:18px}
 .qty{display:flex;align-items:center;gap:10px;justify-content:center}.qty button{width:34px;height:34px;border-radius:10px;background:var(--accent-l);color:var(--accent-d);font-weight:800;font-size:18px}.qty button:disabled{opacity:.4}
 .upload{border:2px dashed var(--accent);border-radius:14px;padding:14px;text-align:center;color:var(--accent-d);font-weight:700;display:block;cursor:pointer;background:#fff}.upload input{display:none}
@@ -131,6 +131,7 @@ h1,h2,h3,.price{font-family:Sora,Figtree,sans-serif}
       <button data-v="hosp">Hospital</button>
       <button data-v="orders">My orders</button>
       <button data-v="acct">Account</button>
+      <a href="#" class="mlink" id="menuOut" style="color:#FF9C94;font-weight:700">Sign out</a>
       <a href="index.html" class="mlink">Back to website</a>
     </nav>
     <div class="sp"></div>
@@ -218,7 +219,7 @@ function renderShop(){
     liveCard(p,false)+'<div class="chips" id="cats" style="margin-bottom:16px">'+cats.map(function(c){return '<button class="chip'+(c===S.cat?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>'}).join("")+'</div>'+
     (list.length?'<div class="grid">'+list.map(function(d){
       var n=S.cart[d.id]||0,out=d.q<=0;
-      return '<div class="prod"><div class="ph">'+PILL+'</div><div class="t">'+esc(d.n)+'</div><div class="s">'+esc(d.k)+'</div><div class="price">'+naira(d.p)+'</div><div>'+(out?'<span class="tag red">Out of stock</span>':d.rx?'<span class="tag rx">Prescription</span>':'<span class="tag">No prescription</span>')+(!out&&d.q<=10?' <span class="tag rx">'+d.q+' left</span>':'')+'</div>'+
+      return '<div class="prod"><div class="ph">'+(d.img?'<img src="'+esc(d.img)+'" alt="'+esc(d.n)+'" loading="lazy">':PILL)+'</div><div class="t">'+esc(d.n)+'</div><div class="s">'+esc(d.k)+'</div><div class="price">'+naira(d.p)+'</div><div>'+(out?'<span class="tag red">Out of stock</span>':d.rx?'<span class="tag rx">Prescription</span>':'<span class="tag">No prescription</span>')+(!out&&d.q<=10?' <span class="tag rx">'+d.q+' left</span>':'')+'</div>'+
       (out?'':n?'<div class="qty"><button data-m="'+d.id+'" aria-label="Remove one">−</button><b>'+n+'</b><button data-p="'+d.id+'" aria-label="Add one"'+(n>=d.q?' disabled':'')+'>+</button></div>':'<button class="btn" data-p="'+d.id+'">Add to cart</button>')+'</div>'
     }).join("")+'</div>':'<div class="empty">No medicine found. Try another name or upload your prescription.</div>');
   bindLive(p,renderShop,false);
@@ -438,6 +439,7 @@ function go(v){
   scrollTo(0,0);
 }
 document.querySelectorAll("#links button").forEach(function(b){b.onclick=function(){go(b.dataset.v)}});
+$("#menuOut").onclick=function(e){e.preventDefault();signOut()};
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){if($("#drawer").classList.contains("on"))closeCart();else if($("#modal").classList.contains("on"))closeModal()}});
 
 /* ---------- sign in: customer, pharmacy, hospital ---------- */
