@@ -68,18 +68,6 @@ footer .emb{width:60px;height:53px}
 .fwrap{background:var(--graphite);padding:0 22px}
 @media(max-width:900px){.slide .wrap{grid-template-columns:1fr;min-height:0;padding-top:28px}.slide .art{order:-1}.slide .art svg{max-width:300px}}
 @media(prefers-reduced-motion:reduce){.slide{transition:none}}
-/* sign-up modal */
-.mo{position:fixed;inset:0;background:#0009;z-index:80;display:none;align-items:center;justify-content:center;padding:16px}.mo.on{display:flex}
-.box{background:#fff;border-radius:22px;max-width:480px;width:100%;padding:26px;max-height:92vh;overflow:auto;position:relative}
-.box h2{font-size:26px;margin-bottom:4px}.box .x{position:absolute;right:14px;top:12px;width:36px;height:36px;border-radius:50%;font-size:22px;color:var(--mute)}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--mist);border-radius:14px;padding:4px;margin:18px 0}
-.seg button{padding:11px;border-radius:11px;font-weight:700;color:var(--mute)}.seg button[aria-selected=true]{background:var(--graphite);color:#fff}
-.box ul{list-style:none;display:grid;gap:8px;margin:0 0 20px;color:var(--mute)}.box li:before{content:"✓ ";color:var(--green-d);font-weight:800}
-.opt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
-.opt label{border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;font-weight:700;display:block}
-.opt input{position:absolute;opacity:0}.opt label:has(input:checked){border-color:var(--green);background:#E9F8EC}.opt label:has(input[value=hosp]:checked){border-color:var(--blue);background:#E7F2FF}
-.opt label:has(input:focus-visible){outline:3px solid var(--blue)}.opt small{display:block;font-weight:500;color:var(--mute)}
-.box .btn{width:100%}.box .alt{text-align:center;margin-top:14px;font-size:14.5px;color:var(--mute)}.box .alt a{color:var(--blue-d);font-weight:700}
 /* trust strip */
 .trust{background:var(--slate);color:#E6E8EB}
 .trust .wrap{display:flex;flex-wrap:wrap;gap:10px 34px;justify-content:space-between;padding-top:16px;padding-bottom:16px;font-weight:600;font-size:14.5px}
@@ -171,16 +159,16 @@ footer a{display:block;text-decoration:none;padding:3px 0}footer a:hover{color:#
       <li><a href="#services">Services</a></li><li><a href="#directory">Find care</a></li><li><a href="#how">How it works</a></li><li><a href="#partners">For partners</a></li>
     </ul></nav>
     <div class="sp"></div>
-    <button class="btn g sm" data-signup="customer">Sign up</button>
+    <a class="btn g sm" href="signup.html">Sign up</a>
   </div>
 </header>
 
 <main id="main">
 <section class="hero" aria-roledescription="carousel" aria-label="Hosirx highlights">
   <div class="slides" id="slides" aria-live="off">
-    <div class="slide h on" data-photo="assets/hero-hospital.jpg" style="--photo:url(assets/hero-hospital.jpg)"><div class="wrap"><div><span class="emb hmark" role="img" aria-label="Hosirx logo"></span><h1>Care from your hospital, without the queue</h1><p class="lead">Find a hospital, see its fees up front, register as a new patient and pay online.</p><div class="ctas"><a class="btn g" href="#directory">Find a hospital</a><button class="btn o" data-signup="customer">Sign up free</button></div></div><div class="art" data-scene="hospital" role="img" aria-label="A doctor in a white coat speaking with a patient"></div></div></div>
-    <div class="slide p" data-photo="assets/hero-pharmacy.jpg" style="--photo:url(assets/hero-pharmacy.jpg)"><div class="wrap"><div><span class="emb hmark" aria-hidden="true"></span><h2>Medicine from a pharmacy you trust</h2><p class="lead">Compare nearby pharmacies, upload a prescription and order what you need.</p><div class="ctas"><a class="btn g" href="app.html">Shop medicine</a><button class="btn o" data-signup="customer">Sign up free</button></div></div><div class="art" data-scene="pharmacy" role="img" aria-label="A pharmacist handing medicine to a customer"></div></div></div>
-    <div class="slide d" data-photo="assets/hero-shop.jpg" style="--photo:url(assets/hero-shop.jpg)"><div class="wrap"><div><span class="emb hmark" aria-hidden="true"></span><h2>Browse the shelf from your phone</h2><p class="lead">See what each pharmacy stocks, add it to your cart and get it delivered.</p><div class="ctas"><button class="btn g" data-signup="customer">Start ordering</button><button class="btn o" data-signup="partner">List your business</button></div></div><div class="art" data-scene="delivery" role="img" aria-label="Shelves of medicine in a pharmacy"></div></div></div>
+    <div class="slide h on" data-photo="assets/hero-hospital.jpg" style="--photo:url(assets/hero-hospital.jpg)"><div class="wrap"><div><span class="emb hmark" role="img" aria-label="Hosirx logo"></span><h1>Care from your hospital, without the queue</h1><p class="lead">Find a hospital, see its fees up front, register as a new patient and pay online.</p><div class="ctas"><a class="btn g" href="#directory">Find a hospital</a><a class="btn o" href="signup.html">Sign up free</a></div></div><div class="art" data-scene="hospital" role="img" aria-label="A doctor in a white coat speaking with a patient"></div></div></div>
+    <div class="slide p" data-photo="assets/hero-pharmacy.jpg" style="--photo:url(assets/hero-pharmacy.jpg)"><div class="wrap"><div><span class="emb hmark" aria-hidden="true"></span><h2>Medicine from a pharmacy you trust</h2><p class="lead">Compare nearby pharmacies, upload a prescription and order what you need.</p><div class="ctas"><a class="btn g" href="signup.html?role=patient">Shop medicine</a><a class="btn o" href="signup.html">Sign up free</a></div></div><div class="art" data-scene="pharmacy" role="img" aria-label="A pharmacist handing medicine to a customer"></div></div></div>
+    <div class="slide d" data-photo="assets/hero-shop.jpg" style="--photo:url(assets/hero-shop.jpg)"><div class="wrap"><div><span class="emb hmark" aria-hidden="true"></span><h2>Browse the shelf from your phone</h2><p class="lead">See what each pharmacy stocks, add it to your cart and get it delivered.</p><div class="ctas"><a class="btn g" href="signup.html">Start ordering</a><a class="btn o" href="signup.html?role=partner">List your business</a></div></div><div class="art" data-scene="delivery" role="img" aria-label="Shelves of medicine in a pharmacy"></div></div></div>
   </div>
   <div class="under"><video autoplay muted loop playsinline preload="auto" poster="assets/dna-poster.jpg" aria-hidden="true" tabindex="-1"><source src="assets/dna-loop.mp4" type="video/mp4"></video>
   <div class="ctl"><button class="ar" id="prev" aria-label="Previous slide">‹</button><div class="dots" id="dots"></div><button class="ar" id="next" aria-label="Next slide">›</button></div>
@@ -204,10 +192,10 @@ footer a{display:block;text-decoration:none;padding:3px 0}footer a:hover{color:#
   <div class="svc">
     <article class="panel p"><h3>Pharmacy</h3>
       <ul><li>Compare nearby pharmacies and their opening hours</li><li>Add medicine to a cart and pay online</li><li>Upload a prescription for items that need one</li><li>Track your order until it reaches you</li></ul>
-      <a class="btn" href="app.html">Shop medicine</a></article>
+      <a class="btn" href="signup.html?role=patient">Shop medicine</a></article>
     <article class="panel h"><h3>Hospital</h3>
       <ul><li>Browse hospitals by type, distance and rating</li><li>See each hospital's visit fees before you book</li><li>Register as a new patient and pay online</li><li>Get a ticket to show at reception</li></ul>
-      <a class="btn" href="app.html">Find a hospital</a></article>
+      <a class="btn" href="signup.html?role=patient">Find a hospital</a></article>
   </div>
 </div></section>
 
@@ -230,22 +218,12 @@ footer a{display:block;text-decoration:none;padding:3px 0}footer a:hover{color:#
 <section id="partners"><div class="wrap">
   <div class="join">
     <div><h2>Run a pharmacy or hospital?</h2><p>List your business on Hosirx, set your own fees and manage orders and visits from one dashboard.</p></div>
-    <button class="btn b" data-signup="partner">Join as a partner</button>
+    <a class="btn b" href="signup.html?role=partner">Join as a partner</a>
   </div>
 </div></section>
 </main>
 
 
-<div class="mo" id="mo" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="box">
-  <button class="x" id="mx" aria-label="Close">×</button>
-  <h2 id="mt">Create your account</h2><p style="color:var(--mute)" id="ctx">Choose how you will use Hosirx.</p>
-  <div class="seg" role="tablist" aria-label="Account type"><button role="tab" id="sC" aria-selected="true">Customer</button><button role="tab" id="sP" aria-selected="false">Partner</button></div>
-  <div id="pC"><ul><li>Order medicine from nearby pharmacies</li><li>Register at hospitals and pay online</li><li>Track every order and visit</li></ul><a class="btn g" id="cGo" href="app.html?join=cus">Create customer account</a></div>
-  <div id="pP" hidden><div class="opt"><a class="o1" href="app.html?demo=pharm"><b>Pharmacy</b><small>Open the demo dashboard</small></a><a class="o2" href="app.html?demo=hosp"><b>Hospital</b><small>Open the demo dashboard</small></a></div>
-  <p class="alt" style="margin:0 0 6px">Ready for a real listing? <a href="app.html?join=pharm">Apply as a pharmacy</a> or <a href="app.html?join=hosp">Apply as a hospital</a>. Applications are reviewed before your listing goes live.</p>
-  </div>
-  <p class="alt">Already have an account? <a id="siGo" href="app.html?join=signin">Sign in</a></p>
-</div></div>
 <script src="hs-core.js"></script>
 <script>
 (function(){"use strict";
@@ -264,17 +242,8 @@ $("#tabP").onclick=function(){setMode("pharm")};$("#tabH").onclick=function(){se
 $("#finder").onsubmit=function(e){e.preventDefault();Q=$("#q").value.trim().toLowerCase();F=mode;document.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed",c.dataset.f===F)});draw();$("#directory").scrollIntoView({behavior:"smooth"})};
 draw();
 
-/* signup modal */
-var mo=$("#mo"),lastF=null;
-function tab(p){$("#sC").setAttribute("aria-selected",!p);$("#sP").setAttribute("aria-selected",p);$("#pC").hidden=p;$("#pP").hidden=!p}
-function openSU(p,c){lastF=document.activeElement;tab(p==="partner");var q=c?"&"+c.k+"="+encodeURIComponent(c.id):"";
- $("#cGo").href="app.html?join=cus"+q;$("#siGo").href="app.html?join=signin"+q;
- $("#ctx").textContent=c&&p!=="partner"?"Create a free account. After you sign in you will go straight to "+c.name+".":"Choose how you will use Hosirx.";mo.classList.add("on");$("#mx").focus()}
-function closeSU(){mo.classList.remove("on");if(lastF)lastF.focus()}
-$("#cards").addEventListener("click",function(e){var c=e.target.closest(".pc");if(!c||e.target.closest("a"))return;openSU("customer",{k:c.dataset.k,id:c.dataset.id,name:c.dataset.name})});
-document.querySelectorAll("[data-signup]").forEach(function(b){b.onclick=function(e){e.preventDefault();openSU(b.dataset.signup)}});
-$("#sC").onclick=function(){tab(false)};$("#sP").onclick=function(){tab(true)};$("#mx").onclick=closeSU;
-mo.onclick=function(e){if(e.target===mo)closeSU()};document.addEventListener("keydown",function(e){if(e.key==="Escape")closeSU()});
+/* choosing a pharmacy or hospital card takes the visitor to the signup page, remembering their choice */
+$("#cards").addEventListener("click",function(e){var c=e.target.closest(".pc");if(!c||e.target.closest("a"))return;location.href="signup.html?role=patient&"+c.dataset.k+"="+encodeURIComponent(c.dataset.id)});
 /* illustrated people */
 var SK={a:"#8D5A3B",b:"#5B3A29",c:"#C68E63",d:"#E2B48C"};
 function P(x,o){var h=o.hair==="afro"?'<circle cx="0" cy="-8" r="46" fill="#1F1A17"/>':o.hair==="long"?'<path d="M-43 -8Q-46 -52 0 -50Q46 -52 43 -8L46 56L-46 56Z" fill="#1F1A17"/>':"";

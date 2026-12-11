@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>if(/[?&]web=1/.test(location.search))document.documentElement.className+=" wm0"</script>
+<script>document.documentElement.className+=" wm0"</script>
 <title>Hosirx Partners – Join as a pharmacy or hospital</title>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -117,7 +117,7 @@ body.wm .top{justify-content:flex-start}body.wm .top .brand{margin-right:auto}bo
 </head>
 <body>
 <header>
-  <div class="top"><div class="brand"><span class="emb" aria-hidden="true"></span><span class="wm"><b>Hosi</b><i>rx</i></span> <span class="pt">Partners</span></div><a class="back" href="app.html">Customer app</a></div>
+  <div class="top"><a class="brand" href="index.html" aria-label="Hosirx home" style="text-decoration:none;color:inherit"><span class="emb" aria-hidden="true"></span><span class="wm"><b>Hosi</b><i>rx</i></span> <span class="pt">Partners</span></a><a class="back" href="signup.html">Back</a></div>
   <p id="hp">Sell medicine or offer care to patients near you.</p>
   <div class="bar" id="bar"><i id="bi"></i></div>
 </header>
@@ -129,7 +129,7 @@ body.wm .top{justify-content:flex-start}body.wm .top .brand{margin-right:auto}bo
 (function(){
 "use strict";
 var $=function(s){return document.querySelector(s)};
-var QS=new URLSearchParams(location.search),DEMO=QS.get("demo")||"",WEB=QS.get("web")==="1",TYPE=QS.get("type")||"";
+var QS=new URLSearchParams(location.search),DEMO=QS.get("demo")||"",WEB=true,TYPE=QS.get("type")||"";
 var STATES=["Lagos","FCT Abuja","Rivers","Oyo","Kano","Enugu","Edo","Kaduna","Ogun","Delta","Anambra","Other"];
 var BANKS=["Access Bank","GTBank","First Bank","UBA","Zenith Bank","Opay","Moniepoint","Kuda","Other"];
 function M(id,l,r,hint){return {id:id,l:l,t:"text",v:"money",r:r,h:hint}}
@@ -202,12 +202,42 @@ var SEEDS={
 if(SEEDS[DEMO]){var sd=SEEDS[DEMO];S.type=sd.type;S.d=sd.d;S.ref=sd.ref;S.stage=3;S.step=99;if(sd.docs)S.docs=sd.docs}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function flow(){return FLOW[S.type]}
-/* Embedded inside the Hosirx sign-in page (app.html?embed=apply|portal) */
-var EMB=new URLSearchParams(location.search).get("embed")||"",IN=window.parent!==window&&(EMB==="apply"||EMB==="portal");
-if(IN){
-  var bk0=document.querySelector(".back");
-  bk0.textContent=EMB==="portal"?"Sign out":"Back";bk0.setAttribute("href","#");
-  bk0.onclick=function(e){e.preventDefault();window.parent.postMessage({hs:"partner-exit"},"*")};
+var EMB="",IN=false;
+/* ---------- partner session: sign in and out (this page is now a normal page, not a frame) ---------- */
+var AK="hs_psess";
+function authed(){try{return localStorage.getItem(AK)===S.ref}catch(e){return false}}
+function setAuth(){try{localStorage.setItem(AK,S.ref)}catch(e){}}
+function setBack(m){var b=document.querySelector(".top .back");if(!b)return;
+  if(m==="out"){b.textContent="Sign out";b.setAttribute("href","#");b.onclick=function(e){e.preventDefault();signOut()}}
+  else{b.textContent="Back";b.setAttribute("href","signup.html"+(S.type?"?role="+S.type:""));b.onclick=null}}
+function signOut(){try{localStorage.removeItem(AK)}catch(e){}location.href=DEMO?"signup.html":"signup.html?role="+(S.type||"")}
+function viewSignIn(){
+  theme();$("#bar").style.display="none";$("#hp").textContent="Partner sign in";setBack("back");
+  var app=$("#app");app.classList.remove("tp");
+  app.innerHTML='<h2>Welcome back</h2><p class="sub">Sign in to '+esc(S.d.name||"your partner account")+'. Enter the email you applied with and we will send you a code.</p>'+
+   '<div class="f"><label for="si-e">Email</label><input id="si-e" type="email" inputmode="email" autocomplete="username"></div>'+
+   '<div class="f" id="si-f2" hidden><div class="rev"><h3>Demo code</h3><div><span>In the live version this arrives by email</span><b id="si-code"></b></div></div><label for="si-k">Enter the 6-digit code</label><input id="si-k" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>'+
+   '<div class="msg" id="si-m" role="alert" hidden></div>'+
+   '<button class="btn" id="si-go">Send code</button><button class="btn out" id="si-new">Create a new account instead</button>';
+  var code="",m=function(t){var e=$("#si-m");e.textContent=t;e.hidden=!t};
+  $("#si-go").onclick=function(){
+    m("");
+    if(!code){var em=$("#si-e").value.trim().toLowerCase();if(!em){m("Enter your email.");return}
+      if(em!==String(S.d.email||"").trim().toLowerCase()){m("That email does not match the account on this device.");return}
+      code=String(Math.floor(100000+Math.random()*900000));$("#si-code").textContent=code;$("#si-f2").hidden=false;$("#si-e").readOnly=true;this.textContent="Sign in";$("#si-k").focus();return}
+    if($("#si-k").value.trim()!==code){m("That code is not right. Check it and try again.");return}
+    setAuth();render();scrollTo(0,0)};
+  $("#si-new").onclick=function(){if(!confirm("This replaces the partner account saved on this device. Continue?"))return;
+    try{localStorage.removeItem(AK);localStorage.removeItem("hs_partner")}catch(e){}
+    S={type:S.type,step:0,d:{},err:{},docs:[{n:"",m:"",s:""}]};render()};
+}
+function viewNoAccount(){
+  theme();$("#bar").style.display="none";$("#hp").textContent="Partner sign in";setBack("back");
+  var t=TYPE==="hosp"?"hosp":"pharm",w=t==="hosp"?"hospital":"pharmacy";
+  var app=$("#app");app.classList.remove("tp");
+  app.innerHTML='<h2>No account here yet</h2><p class="sub">We could not find a partner account saved on this device. Create one in about 10 minutes, or look around the demo first.</p>'+
+   '<a class="btn" href="partners.html?type='+t+'&join=apply" style="text-decoration:none;text-align:center;display:block">Create '+w+' account</a>'+
+   '<a class="btn out" href="partners.html?demo='+t+'" style="text-decoration:none;text-align:center;display:block;margin-top:10px">Open the demo '+w+' dashboard</a>';
 }
 function theme(){document.body.classList.toggle("hosp",S.type==="hosp")}
 
@@ -242,6 +272,9 @@ function field(f){
 
 function render(){
   theme();var app=$("#app");app.classList.remove("tp");
+  if(!DEMO&&QS.get("join")==="signin"&&!S.ref)return viewNoAccount();
+  if(!DEMO&&S.ref&&S.stage>=3&&!authed())return viewSignIn();
+  setBack("back");
   if(!S.type&&(TYPE==="pharm"||TYPE==="hosp")){S.type=TYPE;S.step=0;S.d={};S.err={};save()}
   if(!S.type){
     $("#bar").style.display="none";$("#hp").textContent="Sell medicine or offer care to patients near you.";
@@ -302,7 +335,7 @@ function review(){
    '<div class="row"><button class="btn out" id="bk">Back</button><button class="btn" id="sub">Submit for review</button></div>';
   $("#app").innerHTML=h;
   $("#bk").onclick=function(){S.step--;save();render();scrollTo(0,0)};
-  $("#sub").onclick=function(){if(!$("#agree").checked){$("#am").hidden=false;return}S.step++;S.ref="HS-"+(S.type==="pharm"?"PH":"HO")+"-"+Math.floor(10000+Math.random()*90000);S.stage=0;save();render();scrollTo(0,0)};
+  $("#sub").onclick=function(){if(!$("#agree").checked){$("#am").hidden=false;return}S.step++;S.ref="HS-"+(S.type==="pharm"?"PH":"HO")+"-"+Math.floor(10000+Math.random()*90000);S.stage=3;setAuth();save();render();scrollTo(0,0)};
 }
 
 function done(){
@@ -859,7 +892,7 @@ function draw(){
   webMenu();
 }
 function dash(){
-  theme();if(!P)pLoad();
+  theme();setBack("out");if(!P)pLoad();
   $("#app").classList.add("tp");$("#bar").style.display="none";
   $("#hp").textContent=(DEMO?"Demo account · ":"")+(S.d.name||flow().label);
   if(!tabs().some(function(t){return t.id===TB}))TB=tabs()[0].id;
